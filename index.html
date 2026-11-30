@@ -27,7 +27,7 @@ h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--gol
 .tag{font-size:.72rem;color:var(--gold);font-weight:600}
 label{display:block;font-size:.88rem;color:var(--mute);margin:12px 0 4px}
 input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
-.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .slot{padding:10px 0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
 .slot.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
 .slot:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
@@ -81,7 +81,7 @@ input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line
 <label for="name">Nama</label>
 <input id="name" autocomplete="name" placeholder="Nama penuh">
 <div class="row">
-<div><label for="phone">No. telefon</label><input id="phone" type="tel" autocomplete="tel" placeholder="012-3456789"></div>
+<div><label for="phone">No. telefon</label><input id="phone" type="tel" autocomplete="tel" placeholder="012-3456 7890"></div>
 <div><label for="pax">Bilangan orang</label><select id="pax"></select></div>
 </div>
 <label for="ther">Pilihan terapis</label>
@@ -143,7 +143,18 @@ var ADDS = [
 var sel = null, slot = null, addSel = {};
 var $ = function(i){return document.getElementById(i)};
 
-function tm(h){return (h<10?"0":"")+h+":00"}
+function tm24(h){return (h<10?"0":"")+h+":00"}
+function tm(h){var a=h>=12?"PM":"AM",x=h%12||12;return (x<10?"0":"")+x+":00 "+a}
+function fmtPhone(v){
+  var d=String(v).replace(/\D/g,"");
+  if(d.indexOf("60")===0&&d.length>=11)d=d.slice(2);
+  if(d.charAt(0)!=="0")d="0"+d;
+  if(d.length<4)return d;
+  var a=d.slice(0,3),r=d.slice(3);
+  if(r.length>=8)return a+"-"+r.slice(0,4)+" "+r.slice(4);
+  if(r.length>=4)return a+"-"+r.slice(0,3)+" "+r.slice(3);
+  return a+"-"+r;
+}
 function today(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
 function minDate(){var t=today();return t>CFG.mula?t:CFG.mula}
 function pr(i){var s=SVCS[i];return ($("date").value>=CFG.tukarHarga&&s.p27)?s.p27:s.p}
@@ -272,7 +283,7 @@ function msg(){
   var s=SVCS[sel], ad=addList().map(function(a){return a.n}).join(", ");
   return "Salam, saya ingin membuat tempahan di De Melati Purnama Spa:\n"+
    "Nama: "+$("name").value.trim()+"\n"+
-   "Telefon: "+$("phone").value.trim()+"\n"+
+   "Telefon: "+fmtPhone($("phone").value)+"\n"+
    "Rawatan: "+s.n+"\n"+
    "Tambahan: "+(ad||"-")+"\n"+
    "Tarikh: "+fmtDate($("date").value)+"\n"+
@@ -295,13 +306,14 @@ function logBooking(){
   try{
     var s=SVCS[sel];
     fetch(CFG.sheetUrl,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:JSON.stringify({
-      nama:$("name").value.trim(),telefon:$("phone").value.trim(),rawatan:s.n,
+      nama:$("name").value.trim(),telefon:fmtPhone($("phone").value),rawatan:s.n,
       tambahan:addList().map(function(a){return a.n}).join(", "),
-      tarikh:$("date").value,masa:tm(slot),orang:$("pax").value,terapis:$("ther").value,
+      tarikh:$("date").value,masa:tm24(slot),orang:$("pax").value,terapis:$("ther").value,
       catatan:$("note").value.trim(),jumlah:total(),tempoh:mins(),rujukan:$("ref").value,kodstaf:stafKod()})});
   }catch(x){}
 }
 $("ref").onchange=function(){$("stwrap").style.display=this.value==="Staff"?"block":"none"};
+$("phone").onblur=function(){if(this.value.trim())this.value=fmtPhone(this.value)};
 function goClick(e){
   var er="";
   if(sel===null)er="Sila pilih rawatan.";
