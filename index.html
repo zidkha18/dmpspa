@@ -120,8 +120,8 @@ var CFG = {
   promoEnd: "2026-12-31",   // hingga tarikh ini (Disember 2026 sahaja)
   kodStaf: ["WRZ","NAZ","NHA","NEM","SNA"],
   sheetUrl: "https://script.google.com/macros/s/AKfycbwULjokWDlvZVB6jNkDiQS27hy_Rxnp5brwP2FhI_BTtJPG4gPwnffxzJzm88E-rRmU/exec",           // pautan Google Apps Script (rekod tempahan automatik ke Google Sheets). Kosong = tidak aktif
-  kapasiti: 1,            // bil. tempahan serentak pada satu slot sebelum slot dikelabukan
-  pilihTerapis: false,    // true = pelanggan boleh pilih nama terapis; false = hanya "Mana-mana terapis"
+  kapasiti: 4,            // bil. tempahan serentak pada satu slot (= bil. terapis) sebelum slot dikelabukan
+  pilihTerapis: true,     // true = pelanggan boleh pilih nama terapis; false = hanya "Mana-mana terapis"
   tukarHarga: "2027-01-01", // mulai tarikh ini, guna harga 2027 untuk pakej
   closedDays: [],         // hari tutup mingguan: 0=Ahad ... 6=Sabtu
   blocked: {}             // slot penuh/cuti. Contoh: {"2026-12-05":[15,16], "2026-12-25":"all"}
@@ -134,7 +134,7 @@ var SVCS = [
   {n:"Urutan 60 Minit", tag:"Bestseller", d:60, p:68, was:138, t:"Cuci kaki 10 min + urut 50 min"},
   {n:"Urutan 90 Minit", d:90, p:98, was:198, t:"Cuci kaki 10 min + urut 80 min"}
 ];
-var THER = ["Melati","Melur","Merak","Matahari","Mawar","Magnolia","Mandevilla","Marigold","Miltonia","Mimosa","Mirabilis"]; // senarai terapis
+var THER = ["Melati","Marigold","Miltonia","Magnolia"]; // senarai terapis
 var ADDS = [
   {n:"Scrub Kaki", d:15, p:20},
   {n:"Scrub Full Body", d:20, p:35},
@@ -231,24 +231,48 @@ function full(h){
   if(CFG.closedDays.indexOf(new Date(v+"T00:00:00").getDay())>-1)return true;
   var b=CFG.blocked[v]; return !!(b&&(b==="all"||b.indexOf(h)>-1));
 }
-var BK={};
+var BK={},BT={};
+function busyAt(h){
+  var o={},day=BT[$("date").value];
+  if(!day)return o;
+  var n=Math.ceil((sel===null?60:mins())/60);
+  for(var k=0;k<n;k++){(day[h+k]||[]).forEach(function(x){o[x]=1})}
+  return o;
+}
+function updateTher(){
+  var opts=$("ther").children,busy=slot===null?{}:busyAt(slot);
+  for(var i=1;i<opts.length;i++){
+    var nm=opts[i].value,bz=!!busy[nm.toLowerCase()];
+    opts[i].disabled=bz||!CFG.pilihTerapis;
+    opts[i].textContent=nm+(bz?" (tidak tersedia)":(!CFG.pilihTerapis?" (belum tersedia)":""));
+  }
+  var cur=$("ther").value;
+  for(var j=1;j<opts.length;j++){if(opts[j].value===cur&&opts[j].disabled){$("ther").value=opts[0].value}}
+}
 function loadBooked(){
   if(!CFG.sheetUrl)return;
   try{
     fetch(CFG.sheetUrl+"?x="+Date.now()).then(function(r){return r.json()}).then(function(rows){
-      var b={};
+      var b={},bt={};
       rows.forEach(function(r){
         var h=parseInt(String(r.m).split(":")[0],10);
         if(isNaN(h)||!r.t)return;
         var n=Math.ceil((parseInt(r.d,10)||60)/60);
         b[r.t]=b[r.t]||{};
-        for(var k=0;k<n;k++)b[r.t][h+k]=(b[r.t][h+k]||0)+1;
+        bt[r.t]=bt[r.t]||{};
+        var nm=String(r.p||"").trim().toLowerCase();
+        for(var k=0;k<n;k++){
+          b[r.t][h+k]=(b[r.t][h+k]||0)+1;
+          if(nm){bt[r.t][h+k]=bt[r.t][h+k]||[];bt[r.t][h+k].push(nm)}
+        }
       });
-      BK=b;drawSlots();
+      BK=b;BT=bt;drawSlots();upd();
     }).catch(function(){});
   }catch(x){}
 }
 function slotBlocked(h){
+  var tv=$("ther").value;
+  if(tv&&tv!==$("ther").children[0].value&&busyAt(h)[tv.toLowerCase()])return true;
   var v=$("date").value,day=BK[v];
   if(!day)return false;
   var n=Math.ceil((sel===null?60:mins())/60);
@@ -271,6 +295,7 @@ function fmtDate(v){
   return new Date(v+"T00:00:00").toLocaleDateString("ms-MY",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 }
 function upd(){
+  updateTher();
   var s=sel===null?null:SVCS[sel], ad=addList().map(function(a){return a.n}).join(", ");
   $("sum").innerHTML=
     "<div><span>Rawatan</span><span>"+(s?s.n:"-")+"</span></div>"+
@@ -340,7 +365,7 @@ $("cal").onclick=function(e){
   if(ds_.nav){calM+=parseInt(ds_.nav,10);if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}drawCal();return}
   if(ds_.v&&!t.disabled&&!dayOff(ds_.v)){$("date").value=ds_.v;drawCal();drawSlots();drawSvcs();upd();loadBooked()}
 };
-$("pax").onchange=upd;$("ther").onchange=upd;
+$("pax").onchange=upd;$("ther").onchange=function(){drawSlots();upd()};
 try{var c=JSON.parse(localStorage.getItem("spa_cust")||"null");if(c){$("name").value=c.n||"";$("phone").value=c.p||""}}catch(x){}
 drawSvcs();drawAdds();drawCal();drawSlots();upd();loadBooked();
 </script>
