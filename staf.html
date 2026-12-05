@@ -67,6 +67,31 @@ button{font:inherit;cursor:pointer}
 .sm.dangerfill{background:var(--err);border-color:var(--err);color:#fff;font-weight:600}
 .cmsg{margin-top:8px;font-size:.85rem;color:var(--mute)}
 .cmsg.bad{color:var(--err)}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.panel{margin-top:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:var(--acc2)}
+.panel label{margin:8px 0 3px}
+.panel .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.panel .pr{display:flex;gap:8px;margin-top:12px}
+.panel .pr button{flex:1}
+.panel .ph{font-weight:600;font-size:.92rem}
+.chkrow{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:.9rem;color:var(--ink)}
+.chkrow input{width:auto}
+.preview{margin-top:8px;font-size:.86rem;color:var(--mute)}
+.preview.warn{color:var(--warn)}
+#rv{position:fixed;inset:0;background:rgba(0,0,0,.6);overflow:auto;padding:16px;z-index:20}
+.rcp{background:#fff;color:#222;max-width:380px;margin:0 auto;padding:20px;border-radius:12px;font-size:.88rem}
+.rcp h2{margin:0;text-align:center;font-size:1.05rem;color:#4a2a66}
+.rcp .ad{text-align:center;font-size:.75rem;color:#666;margin:2px 0 10px}
+.rcp .tt{text-align:center;font-weight:700;letter-spacing:.08em;margin:8px 0;border-top:1px dashed #999;border-bottom:1px dashed #999;padding:6px 0}
+.rcp .ln{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.rcp .ln span:last-child{text-align:right;word-break:break-word}
+.rcp .ln.big{font-weight:700;border-top:1px solid #ccc;margin-top:4px;padding-top:6px}
+.rcp .ft{text-align:center;font-size:.75rem;color:#666;margin-top:12px}
+.rbtn{max-width:380px;margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rbtn button,.rbtn a{padding:11px;border-radius:10px;border:0;background:#fff;color:#222;text-align:center;text-decoration:none;font-weight:600;font-size:.9rem}
+.rbtn .full{grid-column:1/-1}
+@media print{main{display:none!important}.noprint{display:none!important}#rv{position:static;background:#fff;padding:0;overflow:visible}.rcp{max-width:none;padding:0}}
 .empty{text-align:center;color:var(--mute);padding:40px 0}
 </style>
 </head>
@@ -116,12 +141,39 @@ button{font:inherit;cursor:pointer}
 
 </main>
 
+<div id="rv" hidden>
+  <div class="rcp" id="rcp"></div>
+  <div class="rbtn noprint">
+    <button type="button" id="rcetak">Cetak / Simpan PDF</button>
+    <a id="rwa" target="_blank" rel="noopener">Hantar WhatsApp</a>
+    <button type="button" class="full" id="rtutup">Tutup</button>
+  </div>
+</div>
+
 <script>
 // ===== TETAPAN =====
 var CFG = {
   url: "https://script.google.com/macros/s/AKfycbwULjokWDlvZVB6jNkDiQS27hy_Rxnp5brwP2FhI_BTtJPG4gPwnffxzJzm88E-rRmU/exec",
   refreshSaat: 60,
-  terapis: ["Melati","Marigold","Miltonia","Magnolia"]
+  terapis: ["Melati","Marigold","Miltonia","Magnolia"],
+  buka: 10, tutup: 21,                       // waktu operasi (slot terakhir = tutup - 1)
+  promoStart: "2026-12-01", promoEnd: "2026-12-31",
+  tukarHarga: "2027-01-01",                  // mulai tarikh ini guna harga p27
+  kaedah: ["Tunai","Pindahan Bank / DuitNow","Kad","E-Wallet"],
+  spa: {nama:"De Melati Purnama Spa", alamat:"Spa Private PJS 10/2, Petaling Jaya", wa:"011-4578 7860"},
+  pakej: [
+    {n:"Pakej Sri Melati", d:90, p:188, p27:198},
+    {n:"Pakej Sri Purnama", d:120, p:228, p27:248},
+    {n:"Pakej Ratu Kenanga", d:140, p:288, p27:318},
+    {n:"Urutan 45 Minit", d:45, p:58, promo:1},
+    {n:"Urutan 60 Minit", d:60, p:68, promo:1},
+    {n:"Urutan 90 Minit", d:90, p:98, promo:1}
+  ],
+  tambah: [
+    {n:"Scrub Kaki", d:15, p:20},
+    {n:"Scrub Full Body", d:20, p:35},
+    {n:"Lulur Herba", d:30, p:40}
+  ]
 };
 // ===================
 var $ = function(i){return document.getElementById(i)};
@@ -150,7 +202,10 @@ function hari(d){return ["Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu
 function fmtDay(d){return d?hari(d)+", "+d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(2,4):"Tarikh tidak diketahui"}
 function digits(t){var d=String(t||"").replace(/\D/g,"");if(!d)return "";if(d.indexOf("60")===0)return d;if(d.charAt(0)==="0")return "6"+d;return "60"+d}
 function rmNum(v){return parseFloat(String(v||"").replace(/[^0-9.]/g,""))||0}
-function rm(n){return "RM"+(n%1?n.toFixed(2):n)}
+function r2(n){return Math.round(n*100)/100}
+function rm(n){n=r2(n);return "RM"+(n%1?n.toFixed(2):n)}
+function pkgPrice(pk,d){return (d>=CFG.tukarHarga&&pk.p27)?pk.p27:pk.p}
+function inPromo(d){return d>=CFG.promoStart&&d<=CFG.promoEnd}
 
 function store(set){
   try{
@@ -162,7 +217,8 @@ function readStore(){try{return sessionStorage.getItem(SK)||localStorage.getItem
 
 function norm(r){
   var st=mins(r.masa),du=parseInt(r.tempoh,10)||60;
-  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:rmNum(r.jumlah),
+  var jm=rmNum(r.jumlah),pd=rmNum(r.dibayar);
+  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,
           ter:String(r.terapis||"").trim()};
 }
 function sortFn(a,b){
@@ -206,26 +262,66 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-function buat(c,a,x,extra,txt){
-  var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select"),r=x.r;
+var OKMSG={tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. "};
+function buat(c,a,x,extra,txt,cb){
+  var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
   ms.className="cmsg";ms.textContent=txt;
   var q="aksi="+a+"&kunci="+enc(KEY)+"&no="+enc(r.no)+"&cap="+enc(r.cap)+"&nama="+enc(r.nama)+"&tel="+enc(r.tel)+"&tarikh="+enc(r.tarikh)+"&masa="+enc(r.masa)+(extra||"");
   fetch(CFG.url+"?"+q+"&x="+Date.now())
     .then(function(res){return res.json()})
     .then(function(j){
-      if(!j||!j.ok)throw {auth:!!(j&&j.auth),msg:(j&&j.ralat)||"Gagal."};
+      if(!j||!j.ok)throw {auth:!!(j&&j.auth),konflik:!!(j&&j.konflik),msg:(j&&j.ralat)||"Gagal."};
       EDIT=false;
       return load().then(function(){
-        $("stat").textContent=(a==="batal"?"Tempahan dibatalkan. ":"Terapis disimpan. ")+$("stat").textContent;
+        $("stat").textContent=(OKMSG[a]||"")+$("stat").textContent;
+        if(cb)cb(j);
       });
     })
     .catch(function(e){
       if(e&&e.auth){store(null);showLogin(e.msg);return}
       [].forEach.call(bs,function(b){b.disabled=false});
       ms.className="cmsg bad";ms.textContent=(e&&e.msg)||"Gagal menyambung. Cuba lagi.";
+      if(e&&e.konflik){
+        var fb=el("button","sm","Teruskan juga");fb.type="button";fb.style.marginTop="6px";
+        fb.onclick=function(){buat(c,a,x,(extra||"")+"&paksa=1",txt,cb)};
+        ms.appendChild(document.createElement("br"));ms.appendChild(fb);
+      }
     });
 }
+
+// ----- Resit -----
+function resitDari(x){
+  var r=x.r;
+  return {no:r.resit,tarikh:r.tbayar,amaun:rmNum(r.bterakhir),kaedah:r.kaedah,oleh:r.oleh,
+          jumlah:x.rm,dibayar:x.paid,baki:Math.max(0,r2(x.rm-x.paid)),status:r.sb||""};
+}
+function showResit(rc,x){
+  var r=x.r,box=$("rcp");box.textContent="";
+  box.appendChild(el("h2","",CFG.spa.nama));
+  box.appendChild(el("div","ad",CFG.spa.alamat+" · WhatsApp "+CFG.spa.wa));
+  box.appendChild(el("div","tt","RESIT BAYARAN"));
+  var L=[["No. resit",rc.no],["Tarikh bayar",rc.tarikh],["Pelanggan",r.nama],["Telefon",r.tel],
+         ["Rawatan",r.rawatan+(r.tambah?" + "+r.tambah:"")],["Tarikh rawatan",fmtDay(x.d)+", "+fmt12(x.st)],["Bilangan orang",String(r.orang||1)]];
+  var M=[["Jumlah",rm(rc.jumlah)],["Bayaran ini ("+rc.kaedah+")",rm(rc.amaun)],["Jumlah dibayar setakat ini",rm(rc.dibayar)]];
+  function ln(a,b,big){var d=el("div","ln"+(big?" big":""));d.appendChild(el("span","",a));d.appendChild(el("span","",b));box.appendChild(d)}
+  L.forEach(function(a){ln(a[0],a[1])});
+  box.appendChild(el("div","tt",""));
+  M.forEach(function(a){ln(a[0],a[1])});
+  ln("Baki",rm(rc.baki),true);
+  ln("Status",rc.status==="Lunas"?"LUNAS":rc.status);
+  box.appendChild(el("div","ft","Diterima oleh: "+(rc.oleh||"-")+" · Terima kasih. Resit ini dijana komputer."));
+  var t="*RESIT BAYARAN - "+CFG.spa.nama+"*\nNo: "+rc.no+"\nTarikh bayar: "+rc.tarikh+"\nPelanggan: "+r.nama+
+    "\nRawatan: "+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\nTarikh rawatan: "+fmtDay(x.d)+", "+fmt12(x.st)+
+    "\n\nJumlah: "+rm(rc.jumlah)+"\nBayaran ini ("+rc.kaedah+"): "+rm(rc.amaun)+"\nJumlah dibayar: "+rm(rc.dibayar)+"\nBaki: "+rm(rc.baki)+
+    "\nStatus: "+(rc.status==="Lunas"?"LUNAS":rc.status)+"\n\nTerima kasih.";
+  var tel=digits(r.tel),wa=$("rwa");
+  wa.href=tel?"https://wa.me/"+tel+"?text="+encodeURIComponent(t):"#";
+  wa.hidden=!tel;
+  $("rv").hidden=false;
+}
+$("rtutup").onclick=function(){$("rv").hidden=true};
+$("rcetak").onclick=function(){window.print()};
 
 function card(x,today,nm){
   var r=x.r,past=x.d<today||(x.d===today&&x.en<=nm);
@@ -237,7 +333,11 @@ function card(x,today,nm){
 
   c.appendChild(el("div","svc",r.rawatan+(r.tambah?" + "+r.tambah:"")));
   c.appendChild(el("div","meta",x.du+" min · "+(r.orang||1)+" orang"+(past?" · Selesai":"")));
-  c.appendChild(el("span","badge "+(x.ter?"ok":"none"),x.ter?("Terapis: "+x.ter):"Terapis belum ditetapkan"));
+  var bg=el("div","badges");
+  bg.appendChild(el("span","badge "+(x.ter?"ok":"none"),x.ter?("Terapis: "+x.ter):"Terapis belum ditetapkan"));
+  var baki=Math.max(0,r2(x.rm-x.paid));
+  bg.appendChild(el("span","badge "+((x.paid>0&&baki<=0)?"ok":"none"),x.paid<=0?"Belum bayar":(baki<=0?"Lunas "+rm(x.paid):"Deposit "+rm(x.paid)+" · baki "+rm(baki))));
+  c.appendChild(bg);
   if(r.catatan)c.appendChild(el("div","note","Catatan: "+r.catatan));
   c.appendChild(el("div","foot","Rujukan: "+(r.rujukan||"-")+(r.kodstaf?" ("+r.kodstaf+")":"")+" · "+rm(x.rm)+" · Ditempah "+(r.cap||"-")));
 
@@ -266,11 +366,119 @@ function card(x,today,nm){
   sv.onclick=function(){buat(c,"tetap",x,"&terapis="+enc(sel.value),"Menyimpan...")};
   ed.appendChild(sel);ed.appendChild(sv);c.appendChild(ed);
 
+  // Bayaran, resit, tukar tarikh, naik taraf
+  var tools=el("div","tools"),pn=el("div","panel"),cur="";pn.hidden=true;
+  function tool(label,key,fn){
+    var b=el("button","sm",label);b.type="button";
+    b.onclick=function(){
+      if(cur===key){pn.hidden=true;cur="";EDIT=false;return}
+      cur=key;pn.textContent="";pn.hidden=false;EDIT=true;fn();
+    };
+    tools.appendChild(b);
+  }
+  function close(){pn.hidden=true;cur="";EDIT=false}
+  function row2(){return el("div","two")}
+  function field(parent,label,node){parent.appendChild(el("label","",label));parent.appendChild(node);return node}
+  function msg(t,bad){var m=c.querySelector(".cmsg");m.className="cmsg"+(bad?" bad":"");m.textContent=t}
+  function btns(okText,okFn){
+    var d=el("div","pr"),o=el("button","sm save",okText),k=el("button","sm","Tutup");
+    o.type=k.type="button";o.onclick=okFn;k.onclick=close;d.appendChild(o);d.appendChild(k);pn.appendChild(d);return o;
+  }
+
+  tool("Bayaran","bayar",function(){
+    pn.appendChild(el("div","ph","Rekod bayaran"));
+    pn.appendChild(el("div","meta","Jumlah "+rm(x.rm)+" · Dibayar "+rm(x.paid)+" · Baki "+rm(baki)));
+    if(baki<=0){pn.appendChild(el("div","meta","Tempahan ini sudah dibayar penuh."));var d0=el("div","pr"),k0=el("button","sm","Tutup");k0.type="button";k0.onclick=close;d0.appendChild(k0);pn.appendChild(d0);return}
+    var am=el("input");am.type="number";am.step="0.01";am.min="0.01";am.inputMode="decimal";am.value=String(baki);am.className="bamt";
+    var kd=el("select","bkd");CFG.kaedah.forEach(function(k){var o=el("option","",k);o.value=k;kd.appendChild(o)});
+    field(pn,"Amaun (RM)",am);field(pn,"Kaedah bayaran",kd);
+    btns("Rekod bayaran",function(){
+      var v=parseFloat(am.value);
+      if(!(v>0)||v>baki+0.005){msg("Amaun tidak sah. Baki ialah "+rm(baki)+".",true);return}
+      buat(c,"bayar",x,"&amaun="+enc(v.toFixed(2))+"&kaedah="+enc(kd.value),"Merekod bayaran...",function(j){showResit(j.resit,x)});
+    });
+  });
+
+  if(x.paid>0&&r.resit){
+    var rb=el("button","sm","Resit "+r.resit);rb.type="button";
+    rb.onclick=function(){showResit(resitDari(x),x)};
+    tools.appendChild(rb);
+  }
+
+  tool("Tukar tarikh","tukar",function(){
+    pn.appendChild(el("div","ph","Tukar tarikh / masa"));
+    pn.appendChild(el("div","meta","Sekarang: "+fmtDay(x.d)+", "+fmt12(x.st)));
+    var dt=el("input");dt.type="date";dt.min=todayIso();dt.value=x.d>=todayIso()?x.d:todayIso();dt.className="tdt";
+    var tm=el("select","ttm");
+    for(var h=CFG.buka;h<CFG.tutup;h++){var o=el("option","",fmt12(h*60));o.value=pad(h)+":00";tm.appendChild(o)}
+    var hs=pad(Math.floor(x.st/60))+":00";tm.value=hs;if(tm.value!==hs)tm.selectedIndex=0;
+    var w=row2();field(w,"Tarikh baharu",dt);field(w,"Masa baharu",tm);pn.appendChild(w);
+    var pv=el("div","preview");pn.appendChild(pv);
+    var pk=CFG.pakej.filter(function(p){return p.n.toLowerCase()===String(r.rawatan).toLowerCase()})[0];
+    function chk(){
+      var m=[];
+      if(pk&&pk.promo&&dt.value&&!inPromo(dt.value))m.push("Pakej promosi hanya sah 1–31 Disember 2026.");
+      if(dt.value&&((dt.value>=CFG.tukarHarga)!==(x.d>=CFG.tukarHarga)))m.push("Harga pakej berbeza mulai 1 Jan 2027. Guna Naik taraf pakej untuk kemas kini jumlah.");
+      pv.textContent=m.join(" ");pv.className="preview"+(m.length?" warn":"");
+    }
+    dt.onchange=chk;chk();
+    btns("Tukar",function(){
+      if(!dt.value||dt.value<todayIso()){msg("Pilih tarikh yang belum lepas.",true);return}
+      if(dt.value===x.d&&tm.value===to24(r.masa)){msg("Tarikh dan masa sama seperti sekarang.",true);return}
+      buat(c,"tukar",x,"&tarikhbaru="+enc(dt.value)+"&masabaru="+enc(tm.value),"Menukar tarikh...");
+    });
+  });
+
+  tool("Naik taraf pakej","naik",function(){
+    pn.appendChild(el("div","ph","Tukar / naik taraf pakej"));
+    pn.appendChild(el("div","meta","Sekarang: "+r.rawatan+(r.tambah?" + "+r.tambah:"")+" · "+rm(x.rm)+" · "+x.du+" min"));
+    var org=parseInt(r.orang,10)||1,pj=el("select","pkg"),cu=-1;
+    var o0=el("option","","— Pilih pakej —");o0.value="";pj.appendChild(o0);
+    CFG.pakej.forEach(function(p,i){
+      var same=p.n.toLowerCase()===String(r.rawatan).toLowerCase(),bz=p.promo&&!inPromo(x.d)&&!same;
+      var o=el("option","",p.n+" — RM"+pkgPrice(p,x.d)+" · "+p.d+" min"+(bz?" (promosi tamat)":""));
+      o.value=String(i);if(bz)o.disabled=true;pj.appendChild(o);if(same)cu=i;
+    });
+    pj.value=cu>=0?String(cu):"";
+    field(pn,"Pakej",pj);
+    var cbs=CFG.tambah.map(function(a){
+      var row=el("label","chkrow"),cb=el("input");cb.type="checkbox";
+      cb.checked=String(r.tambah||"").toLowerCase().indexOf(a.n.toLowerCase())>-1;
+      row.appendChild(cb);row.appendChild(el("span","",a.n+" (+RM"+a.p+", "+a.d+" min)"));pn.appendChild(row);return cb;
+    });
+    var jm=el("input");jm.type="number";jm.step="0.01";jm.min="0";jm.inputMode="decimal";jm.className="njm";
+    var tp=el("input");tp.type="number";tp.step="1";tp.min="15";tp.max="600";tp.inputMode="numeric";tp.className="ntp";
+    var w=row2();field(w,"Jumlah baharu (RM)",jm);field(w,"Tempoh (min)",tp);pn.appendChild(w);
+    var pv=el("div","preview");pn.appendChild(pv);
+    function kira(){
+      if(pj.value==="")return;
+      var p=CFG.pakej[+pj.value],pp=pkgPrice(p,x.d),dd=p.d;
+      cbs.forEach(function(cb,i){if(cb.checked){pp+=CFG.tambah[i].p;dd+=CFG.tambah[i].d}});
+      jm.value=String(r2(pp*org));tp.value=String(dd);info();
+    }
+    function info(){
+      var nj=parseFloat(jm.value)||0,df=r2(nj-x.rm);
+      var t="Jumlah "+rm(x.rm)+" → "+rm(nj)+(df?" ("+(df>0?"+":"−")+rm(Math.abs(df))+")":" (tiada perubahan)");
+      if(x.paid>0)t+=". Telah dibayar "+rm(x.paid)+(nj-x.paid>0.005?", baki baharu "+rm(nj-x.paid):nj-x.paid<-0.005?", lebihan "+rm(x.paid-nj)+" (pulangan manual)":", lunas");
+      pv.textContent=t;pv.className="preview";
+    }
+    pj.onchange=kira;cbs.forEach(function(cb){cb.onchange=kira});jm.oninput=info;
+    if(pj.value!==""){kira();jm.value=String(x.rm);tp.value=String(x.du);info()}else{jm.value=String(x.rm);tp.value=String(x.du);info()}
+    btns("Simpan perubahan",function(){
+      if(pj.value===""){msg("Sila pilih pakej.",true);return}
+      var nj=parseFloat(jm.value),nt=parseInt(tp.value,10);
+      if(!(nj>=0)||!(nt>=15&&nt<=600)){msg("Semak jumlah dan tempoh.",true);return}
+      var tm=[];cbs.forEach(function(cb,i){if(cb.checked)tm.push(CFG.tambah[i].n)});
+      buat(c,"naik",x,"&rawatan="+enc(CFG.pakej[+pj.value].n)+"&tambah="+enc(tm.join(", "))+"&jumlah="+enc(nj.toFixed(2))+"&tempoh="+enc(nt),"Menyimpan...");
+    });
+  });
+  c.appendChild(tools);c.appendChild(pn);
+
   // Batalkan tempahan (dengan pengesahan)
   var cb=el("button","sm danger","Batalkan tempahan"),cf=el("div","confirm"),crow=el("div","crow");
   var yes=el("button","sm dangerfill","Ya, batalkan"),no=el("button","sm","Tidak");
   cb.type=yes.type=no.type="button";cf.hidden=true;
-  cf.appendChild(el("div","","Batalkan tempahan "+(r.nama||"ini")+"? Slot akan dibuka semula dan rekod dipindahkan ke sheet Dibatalkan."));
+  cf.appendChild(el("div","","Batalkan tempahan "+(r.nama||"ini")+"? Slot akan dibuka semula dan rekod dipindahkan ke sheet Dibatalkan."+(x.paid>0?" Bayaran "+rm(x.paid)+" telah direkod; pulangan wang perlu dibuat sendiri.":"")));
   crow.appendChild(yes);crow.appendChild(no);cf.appendChild(crow);
   cb.onclick=function(){cf.hidden=false;cb.hidden=true;EDIT=true};
   no.onclick=function(){cf.hidden=true;cb.hidden=false};
@@ -282,10 +490,10 @@ function card(x,today,nm){
 
 function render(){
   var list=filtered(),t=todayIso(),nm=nowMin();
-  var orang=0,none=0,jum=0;
-  list.forEach(function(x){orang+=parseInt(x.r.orang,10)||1;if(!x.ter)none++;jum+=x.rm});
+  var orang=0,none=0,jum=0,byr=0;
+  list.forEach(function(x){orang+=parseInt(x.r.orang,10)||1;if(!x.ter)none++;jum+=x.rm;byr+=x.paid});
   var sum=$("sum");sum.textContent="";
-  [["Tempahan",list.length,""],["Orang",orang,""],["Tiada terapis",none,none?"warn":""],["Jumlah",rm(jum),""]].forEach(function(s){
+  [["Tempahan",list.length,""],["Orang",orang,""],["Tiada terapis",none,none?"warn":""],["Jumlah · dibayar "+rm(byr),rm(jum),""]].forEach(function(s){
     var d=el("div",s[2]);d.appendChild(el("b","",String(s[1])));d.appendChild(el("span","",s[0]));sum.appendChild(d);
   });
   var box=$("list");box.textContent="";
@@ -315,6 +523,7 @@ function load(){
     .then(function(j){
       if(Array.isArray(j))throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
       if(!j||!j.ok)throw {auth:true,msg:(j&&j.ralat)||"Tidak dapat masuk."};
+      if(EDIT&&!$("app").hidden)return;   // staf sedang mengisi panel: jangan lukis semula
       DATA=j.data.map(norm).sort(sortFn);
       $("login").hidden=true;$("app").hidden=false;
       buildTher();render();
