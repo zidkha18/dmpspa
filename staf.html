@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Senarai Tempahan (Staf) - De Melati Purnama Spa</title>
+<meta name="theme-color" content="#3d2457">
+<link rel="manifest" href="staf.webmanifest">
+<link rel="icon" type="image/png" href="ikon/staf-icon-192.png">
+<link rel="apple-touch-icon" href="ikon/staf-apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DMP Staf">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg:#faf6fb;--card:#fff;--ink:#2a2130;--mute:#7a6a85;--line:#e4d9ea;--acc:#6b3f8f;--acc2:#efe4f6;--gold:#b8892e;--ok:#1f8a3b;--okbg:#e3f5e8;--warn:#92400e;--warnbg:#fef3c7;--err:#c0392b;
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -82,6 +90,7 @@ button{font:inherit;cursor:pointer}
 #rv{position:fixed;inset:0;background:rgba(0,0,0,.6);overflow:auto;padding:16px;z-index:20}
 .rcp{background:#fff;color:#222;max-width:380px;margin:0 auto;padding:20px;border-radius:12px;font-size:.88rem}
 .rcp h2{margin:0;text-align:center;font-size:1.05rem;color:#4a2a66}
+.rcp .rlogo{display:block;margin:0 auto 4px;width:70%;max-width:240px;height:auto}
 .rcp .ad{text-align:center;font-size:.75rem;color:#666;margin:2px 0 10px}
 .rcp .tt{text-align:center;font-weight:700;letter-spacing:.08em;margin:8px 0;border-top:1px dashed #999;border-bottom:1px dashed #999;padding:6px 0}
 .rcp .ln{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
@@ -93,14 +102,17 @@ button{font:inherit;cursor:pointer}
 .rbtn .full{grid-column:1/-1}
 @media print{main{display:none!important}.noprint{display:none!important}#rv{position:static;background:#fff;padding:0;overflow:visible}.rcp{max-width:none;padding:0}}
 .empty{text-align:center;color:var(--mute);padding:40px 0}
+.brand{margin:8px 0 6px;padding:10px 14px;background:#fff8fa;border-radius:14px;text-align:center}.brand img{display:block;margin:0 auto;width:100%;max-width:340px;height:auto}
+#pwa{margin:10px 0 0}#pwa button{font:inherit;font-size:.85rem;padding:7px 14px;border-radius:99px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}#pwa .hint{font-size:.8rem;color:var(--mute);margin:6px 0 0}
 </style>
 </head>
 <body>
 <main>
 
 <section class="login" id="login">
-  <h1>De Melati Purnama Spa</h1>
+  <h1 class="brand"><img src="ikon/logo.png" alt="De Melati Purnama Spa" width="900" height="256"></h1>
   <p class="sub">Senarai tempahan, untuk staf sahaja.</p>
+<div id="pwa" hidden><button type="button">Pasang app di telefon</button><p class="hint" hidden>Di Safari iPhone: tekan butang Kongsi (kotak dengan anak panah ke atas), kemudian pilih &quot;Tambah ke Skrin Utama&quot;.</p></div>
   <form id="lf" autocomplete="off">
     <label for="kunci">Kata laluan</label>
     <input id="kunci" type="password" autocomplete="current-password" placeholder="Masukkan kata laluan">
@@ -309,7 +321,7 @@ function resitDari(x){
 }
 function showResit(rc,x){
   var r=x.r,box=$("rcp");box.textContent="";
-  box.appendChild(el("h2","",CFG.spa.nama));
+  var lg=document.createElement("img");lg.src="ikon/logo.png";lg.alt=CFG.spa.nama;lg.className="rlogo";box.appendChild(lg);
   box.appendChild(el("div","ad",CFG.spa.alamat+" · WhatsApp "+CFG.spa.wa));
   box.appendChild(el("div","tt","RESIT BAYARAN"));
   function ln(a,b,big){var d=el("div","ln"+(big?" big":""));d.appendChild(el("span","",a));d.appendChild(el("span","",b));box.appendChild(d)}
@@ -647,6 +659,23 @@ $("dt").value=todayIso();
 
 var saved=readStore();
 if(saved){KEY=saved;$("masuk").disabled=true;load()}
+</script>
+<script>
+(function(){
+  try{
+    if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+    var box=document.getElementById("pwa");if(!box)return;
+    if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone)return;
+    var dp=null,b=box.querySelector("button"),h=box.querySelector(".hint");
+    window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;box.hidden=false});
+    window.addEventListener("appinstalled",function(){box.hidden=true});
+    if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream)box.hidden=false;
+    b.onclick=function(){
+      if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;box.hidden=true},function(){})}
+      else{h.hidden=!h.hidden}
+    };
+  }catch(x){}
+})();
 </script>
 </body>
 </html>

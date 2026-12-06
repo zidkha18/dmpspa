@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tempahan De Melati Purnama Spa</title>
+<meta name="theme-color" content="#6b3f8f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="ikon/icon-192.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DMP Spa">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
 :root{--bg:#faf6fb;--card:#fff;--ink:#2a2130;--mute:#7a6a85;--line:#e4d9ea;--acc:#6b3f8f;--acc2:#efe4f6;--gold:#b8892e;--ok:#25a244;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -55,13 +63,16 @@ input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line
 .day.pd{border-color:var(--gold);font-weight:700}
 .err{color:#c0392b;font-size:.88rem;margin-top:10px;min-height:1.2em}
 .note{color:var(--mute);font-size:.8rem;margin-top:14px;text-align:center}
+.brand{margin:8px 0 6px;padding:10px 14px;background:#fff8fa;border-radius:14px;text-align:center}.brand img{display:block;margin:0 auto;width:100%;max-width:340px;height:auto}
+#pwa{margin:10px 0 0}#pwa button{font:inherit;font-size:.85rem;padding:7px 14px;border-radius:99px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}#pwa .hint{font-size:.8rem;color:var(--mute);margin:6px 0 0}
 </style>
 </head>
 <body>
 <main>
-<h1>De Melati Purnama Spa</h1>
+<h1 class="brand"><img src="ikon/logo.png" alt="De Melati Purnama Spa" width="900" height="256"></h1>
 <p class="sub">Warisan Seri Kecantikan · Spa Private PJS 10/2, Petaling Jaya</p>
 <span class="badge">Khas untuk wanita</span>
+<div id="pwa" hidden><button type="button">Pasang app di telefon</button><p class="hint" hidden>Di Safari iPhone: tekan butang Kongsi (kotak dengan anak panah ke atas), kemudian pilih &quot;Tambah ke Skrin Utama&quot;.</p></div>
 
 <h2><span>1</span>Pilih rawatan</h2>
 <div id="svcs"></div>
@@ -368,6 +379,23 @@ $("cal").onclick=function(e){
 $("pax").onchange=upd;$("ther").onchange=function(){drawSlots();upd()};
 try{var c=JSON.parse(localStorage.getItem("spa_cust")||"null");if(c){$("name").value=c.n||"";$("phone").value=c.p||""}}catch(x){}
 drawSvcs();drawAdds();drawCal();drawSlots();upd();loadBooked();
+</script>
+<script>
+(function(){
+  try{
+    if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+    var box=document.getElementById("pwa");if(!box)return;
+    if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone)return;
+    var dp=null,b=box.querySelector("button"),h=box.querySelector(".hint");
+    window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;box.hidden=false});
+    window.addEventListener("appinstalled",function(){box.hidden=true});
+    if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream)box.hidden=false;
+    b.onclick=function(){
+      if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;box.hidden=true},function(){})}
+      else{h.hidden=!h.hidden}
+    };
+  }catch(x){}
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+{
+  "id": "./index.html",
+  "name": "De Melati Purnama Spa",
+  "short_name": "DMP Spa",
+  "description": "Tempahan rawatan spa De Melati Purnama Spa, Petaling Jaya",
+  "lang": "ms",
+  "start_url": "./index.html",
+  "scope": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff8fa",
+  "theme_color": "#6b3f8f",
+  "icons": [
+    {"src": "ikon/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

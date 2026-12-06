@@ -1,0 +1,18 @@
+{
+  "id": "./staf.html",
+  "name": "DMP Spa - Staf",
+  "short_name": "DMP Staf",
+  "description": "Senarai tempahan dan bayaran untuk staf De Melati Purnama Spa",
+  "lang": "ms",
+  "start_url": "./staf.html",
+  "scope": "./staf.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff8fa",
+  "theme_color": "#3d2457",
+  "icons": [
+    {"src": "ikon/staf-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/staf-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "ikon/staf-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
