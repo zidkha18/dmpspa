@@ -102,8 +102,8 @@ button{font:inherit;cursor:pointer}
   <h1>De Melati Purnama Spa</h1>
   <p class="sub">Senarai tempahan, untuk staf sahaja.</p>
   <form id="lf" autocomplete="off">
-    <label for="kunci">Kod staf</label>
-    <input id="kunci" type="password" autocomplete="current-password" placeholder="Masukkan kod staf">
+    <label for="kunci">Kata laluan</label>
+    <input id="kunci" type="password" autocomplete="current-password" placeholder="Masukkan kata laluan">
     <label class="chk"><input type="checkbox" id="ingat"> Ingat di peranti ini</label>
     <button class="pri" id="masuk" type="submit">Masuk</button>
     <div class="err" id="lerr"></div>
@@ -177,7 +177,7 @@ var CFG = {
 };
 // ===================
 var $ = function(i){return document.getElementById(i)};
-var DATA = [], VIEW = "today", KEY = "", TIMER = null, EDIT = false;
+var DATA = [], VIEW = "today", KEY = "", TIMER = null, EDIT = false, ROLE = "", LV = 0;
 var SK = "dmp_staf_kunci";
 function enc(v){return encodeURIComponent(String(v==null?"":v))}
 
@@ -262,7 +262,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. "};
+var OKMSG={tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -291,8 +291,19 @@ function buat(c,a,x,extra,txt,cb){
 }
 
 // ----- Resit -----
+function baris1(y){
+  var r=y.r;
+  return {nama:r.nama,tel:r.tel,rawatan:r.rawatan,tambah:r.tambah,tarikh:r.tarikh,masa:r.masa,jumlah:y.rm,
+          amaun:rmNum(r.bterakhir),dibayar:y.paid,baki:Math.max(0,r2(y.rm-y.paid)),status:r.sb||""};
+}
 function resitDari(x){
   var r=x.r;
+  var grp=DATA.filter(function(y){return y.r.resit&&y.r.resit===r.resit&&y.r.tbayar===r.tbayar});
+  if(grp.length>1){
+    var br=grp.map(baris1);
+    return {no:r.resit,tarikh:r.tbayar,kaedah:r.kaedah,oleh:r.oleh,amaun:r2(br.reduce(function(a,b){return a+b.amaun},0)),
+            baris:br,pembayar:{nama:r.nama,tel:r.tel}};
+  }
   return {no:r.resit,tarikh:r.tbayar,amaun:rmNum(r.bterakhir),kaedah:r.kaedah,oleh:r.oleh,
           jumlah:x.rm,dibayar:x.paid,baki:Math.max(0,r2(x.rm-x.paid)),status:r.sb||""};
 }
@@ -301,21 +312,37 @@ function showResit(rc,x){
   box.appendChild(el("h2","",CFG.spa.nama));
   box.appendChild(el("div","ad",CFG.spa.alamat+" · WhatsApp "+CFG.spa.wa));
   box.appendChild(el("div","tt","RESIT BAYARAN"));
-  var L=[["No. resit",rc.no],["Tarikh bayar",rc.tarikh],["Pelanggan",r.nama],["Telefon",r.tel],
-         ["Rawatan",r.rawatan+(r.tambah?" + "+r.tambah:"")],["Tarikh rawatan",fmtDay(x.d)+", "+fmt12(x.st)],["Bilangan orang",String(r.orang||1)]];
-  var M=[["Jumlah",rm(rc.jumlah)],["Bayaran ini ("+rc.kaedah+")",rm(rc.amaun)],["Jumlah dibayar setakat ini",rm(rc.dibayar)]];
   function ln(a,b,big){var d=el("div","ln"+(big?" big":""));d.appendChild(el("span","",a));d.appendChild(el("span","",b));box.appendChild(d)}
-  L.forEach(function(a){ln(a[0],a[1])});
-  box.appendChild(el("div","tt",""));
-  M.forEach(function(a){ln(a[0],a[1])});
-  ln("Baki",rm(rc.baki),true);
-  ln("Status",rc.status==="Lunas"?"LUNAS":rc.status);
+  var t,pt,ptel;
+  if(rc.baris){
+    pt=rc.pembayar.nama;ptel=rc.pembayar.tel;
+    ln("No. resit",rc.no);ln("Tarikh bayar",rc.tarikh);ln("Pembayar",pt);ln("Telefon",ptel);
+    t="*RESIT BAYARAN - "+CFG.spa.nama+"*\nNo: "+rc.no+"\nTarikh bayar: "+rc.tarikh+"\nPembayar: "+pt+"\n";
+    rc.baris.forEach(function(b,i){
+      var tk=fmtDay(iso(b.tarikh))+", "+fmt12(mins(b.masa)),rw=b.rawatan+(b.tambah?" + "+b.tambah:"");
+      box.appendChild(el("div","tt",(i+1)+". "+b.nama));
+      ln("Rawatan",rw);ln("Tarikh rawatan",tk);ln("Jumlah",rm(b.jumlah));ln("Bayaran ini",rm(b.amaun));
+      ln("Baki",rm(b.baki)+(b.baki<=0?" (LUNAS)":""));
+      t+="\n"+(i+1)+". "+b.nama+"\n   "+rw+" · "+tk+"\n   Jumlah "+rm(b.jumlah)+" · Bayaran ini "+rm(b.amaun)+" · Baki "+rm(b.baki)+(b.baki<=0?" (LUNAS)":"");
+    });
+    box.appendChild(el("div","tt",""));
+    ln("JUMLAH BAYARAN ("+rc.kaedah+")",rm(rc.amaun),true);
+    t+="\n\n*Jumlah bayaran ("+rc.kaedah+"): "+rm(rc.amaun)+"*\n\nTerima kasih.";
+  }else{
+    pt=r.nama;ptel=r.tel;
+    var L=[["No. resit",rc.no],["Tarikh bayar",rc.tarikh],["Pelanggan",r.nama],["Telefon",r.tel],
+           ["Rawatan",r.rawatan+(r.tambah?" + "+r.tambah:"")],["Tarikh rawatan",fmtDay(x.d)+", "+fmt12(x.st)],["Bilangan orang",String(r.orang||1)]];
+    L.forEach(function(a){ln(a[0],a[1])});
+    box.appendChild(el("div","tt",""));
+    ln("Jumlah",rm(rc.jumlah));ln("Bayaran ini ("+rc.kaedah+")",rm(rc.amaun));ln("Jumlah dibayar setakat ini",rm(rc.dibayar));
+    ln("Baki",rm(rc.baki),true);ln("Status",rc.status==="Lunas"?"LUNAS":rc.status);
+    t="*RESIT BAYARAN - "+CFG.spa.nama+"*\nNo: "+rc.no+"\nTarikh bayar: "+rc.tarikh+"\nPelanggan: "+r.nama+
+      "\nRawatan: "+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\nTarikh rawatan: "+fmtDay(x.d)+", "+fmt12(x.st)+
+      "\n\nJumlah: "+rm(rc.jumlah)+"\nBayaran ini ("+rc.kaedah+"): "+rm(rc.amaun)+"\nJumlah dibayar: "+rm(rc.dibayar)+"\nBaki: "+rm(rc.baki)+
+      "\nStatus: "+(rc.status==="Lunas"?"LUNAS":rc.status)+"\n\nTerima kasih.";
+  }
   box.appendChild(el("div","ft","Diterima oleh: "+(rc.oleh||"-")+" · Terima kasih. Resit ini dijana komputer."));
-  var t="*RESIT BAYARAN - "+CFG.spa.nama+"*\nNo: "+rc.no+"\nTarikh bayar: "+rc.tarikh+"\nPelanggan: "+r.nama+
-    "\nRawatan: "+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\nTarikh rawatan: "+fmtDay(x.d)+", "+fmt12(x.st)+
-    "\n\nJumlah: "+rm(rc.jumlah)+"\nBayaran ini ("+rc.kaedah+"): "+rm(rc.amaun)+"\nJumlah dibayar: "+rm(rc.dibayar)+"\nBaki: "+rm(rc.baki)+
-    "\nStatus: "+(rc.status==="Lunas"?"LUNAS":rc.status)+"\n\nTerima kasih.";
-  var tel=digits(r.tel),wa=$("rwa");
+  var tel=digits(ptel),wa=$("rwa");
   wa.href=tel?"https://wa.me/"+tel+"?text="+encodeURIComponent(t):"#";
   wa.hidden=!tel;
   $("rv").hidden=false;
@@ -349,6 +376,13 @@ function card(x,today,nm){
     a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini De Melati Purnama Spa mengenai tempahan anda pada "+fmtDay(x.d)+", "+fmt12(x.st)+".");
     a2.target="_blank";a2.rel="noopener";
     acts.appendChild(a1);acts.appendChild(a2);c.appendChild(acts);
+  }
+
+  // Kebenaran ikut peranan: STAFF lihat sahaja; ADMIN ubah hari ini & akan datang; SYSADMIN semua
+  var boleh=LV>=3||(LV===2&&x.d>=today);
+  if(!boleh){
+    if(LV===2)c.appendChild(el("div","meta","Tempahan lepas: hanya SYSADMIN boleh mengubah."));
+    return c;
   }
 
   // Tetapkan terapis
@@ -389,13 +423,59 @@ function card(x,today,nm){
     pn.appendChild(el("div","ph","Rekod bayaran"));
     pn.appendChild(el("div","meta","Jumlah "+rm(x.rm)+" · Dibayar "+rm(x.paid)+" · Baki "+rm(baki)));
     if(baki<=0){pn.appendChild(el("div","meta","Tempahan ini sudah dibayar penuh."));var d0=el("div","pr"),k0=el("button","sm","Tutup");k0.type="button";k0.onclick=close;d0.appendChild(k0);pn.appendChild(d0);return}
-    var am=el("input");am.type="number";am.step="0.01";am.min="0.01";am.inputMode="decimal";am.value=String(baki);am.className="bamt";
+    // Tempahan lain yang boleh dibayar sekali (tarikh sama, atau no. telefon sama)
+    function dg(t){return String(t||"").replace(/\D/g,"")}
+    function samaTel(y){return dg(y.r.tel)&&dg(y.r.tel)===dg(r.tel)}
+    var cand=DATA.filter(function(y){
+      if(y===x||r2(y.rm-y.paid)<=0)return false;
+      if(LV<3&&y.d<today)return false;
+      return y.d===x.d||samaTel(y);
+    }).sort(function(a,b){
+      var ta=samaTel(a)?0:1,tb=samaTel(b)?0:1;
+      return ta-tb||sortFn(a,b);
+    }).slice(0,9);
+    var am=el("input");am.type="number";am.step="0.01";am.min="0.01";am.inputMode="decimal";am.className="bamt";
     var kd=el("select","bkd");CFG.kaedah.forEach(function(k){var o=el("option","",k);o.value=k;kd.appendChild(o)});
-    field(pn,"Amaun (RM)",am);field(pn,"Kaedah bayaran",kd);
+    var pv=el("div","preview");
+    var cbs=[];
+    if(cand.length){
+      pn.appendChild(el("label","","Bayar bersama tempahan lain (jika satu orang membayar untuk beberapa tempahan)"));
+      cand.forEach(function(y){
+        var row=el("label","chkrow"),cb=el("input");cb.type="checkbox";
+        cb.checked=y.d===x.d&&samaTel(y);
+        row.appendChild(cb);
+        row.appendChild(el("span","",y.r.nama+" · "+fmtDay(y.d)+" "+fmt12(y.st)+" · baki "+rm(y.rm-y.paid)));
+        pn.appendChild(row);cbs.push({cb:cb,y:y});
+      });
+    }
+    function pilih(){return cbs.filter(function(c){return c.cb.checked}).map(function(c){return c.y})}
+    function jumBaki(){return r2(pilih().reduce(function(a,y){return a+(y.rm-y.paid)},baki))}
+    function alok(v){
+      var rem=v,out=[];
+      [x].concat(pilih()).forEach(function(y){
+        var bk=r2(y.rm-y.paid),a=Math.min(rem,bk);
+        if(a>0.004){out.push({y:y,a:r2(a)});rem=r2(rem-a)}
+      });
+      return out;
+    }
+    function info(){
+      var v=parseFloat(am.value)||0,al=alok(v);
+      pv.textContent=al.length>1?"Pecahan: "+al.map(function(o){return o.y.r.nama+" "+rm(o.a)}).join("; "):"";
+    }
+    function kira(){am.value=String(jumBaki());info()}
+    cbs.forEach(function(c){c.cb.onchange=kira});am.oninput=info;
+    field(pn,"Amaun (RM)",am);pn.appendChild(pv);field(pn,"Kaedah bayaran",kd);
+    kira();
     btns("Rekod bayaran",function(){
-      var v=parseFloat(am.value);
-      if(!(v>0)||v>baki+0.005){msg("Amaun tidak sah. Baki ialah "+rm(baki)+".",true);return}
-      buat(c,"bayar",x,"&amaun="+enc(v.toFixed(2))+"&kaedah="+enc(kd.value),"Merekod bayaran...",function(j){showResit(j.resit,x)});
+      var v=parseFloat(am.value),tot=jumBaki();
+      if(!(v>0)||v>tot+0.005){msg("Amaun tidak sah. Jumlah baki ialah "+rm(tot)+".",true);return}
+      var al=alok(v);
+      if(al.length<2){
+        buat(c,"bayar",x,"&amaun="+enc(v.toFixed(2))+"&kaedah="+enc(kd.value),"Merekod bayaran...",function(j){showResit(j.resit,x)});
+        return;
+      }
+      var js=JSON.stringify(al.map(function(o){var q=o.y.r;return {no:q.no,cap:q.cap,nama:q.nama,tel:q.tel,tarikh:q.tarikh,masa:q.masa,amt:o.a.toFixed(2)}}));
+      buat(c,"bayarkumpul",x,"&alok="+enc(js)+"&kaedah="+enc(kd.value),"Merekod bayaran...",function(j){showResit(j.resit,x)});
     });
   });
 
@@ -408,7 +488,7 @@ function card(x,today,nm){
   tool("Tukar tarikh","tukar",function(){
     pn.appendChild(el("div","ph","Tukar tarikh / masa"));
     pn.appendChild(el("div","meta","Sekarang: "+fmtDay(x.d)+", "+fmt12(x.st)));
-    var dt=el("input");dt.type="date";dt.min=todayIso();dt.value=x.d>=todayIso()?x.d:todayIso();dt.className="tdt";
+    var dt=el("input");dt.type="date";if(LV<3)dt.min=todayIso();dt.value=(LV>=3||x.d>=todayIso())?x.d:todayIso();dt.className="tdt";
     var tm=el("select","ttm");
     for(var h=CFG.buka;h<CFG.tutup;h++){var o=el("option","",fmt12(h*60));o.value=pad(h)+":00";tm.appendChild(o)}
     var hs=pad(Math.floor(x.st/60))+":00";tm.value=hs;if(tm.value!==hs)tm.selectedIndex=0;
@@ -423,7 +503,7 @@ function card(x,today,nm){
     }
     dt.onchange=chk;chk();
     btns("Tukar",function(){
-      if(!dt.value||dt.value<todayIso()){msg("Pilih tarikh yang belum lepas.",true);return}
+      if(!dt.value||(LV<3&&dt.value<todayIso())){msg("Pilih tarikh yang belum lepas.",true);return}
       if(dt.value===x.d&&tm.value===to24(r.masa)){msg("Tarikh dan masa sama seperti sekarang.",true);return}
       buat(c,"tukar",x,"&tarikhbaru="+enc(dt.value)+"&masabaru="+enc(tm.value),"Menukar tarikh...");
     });
@@ -524,11 +604,13 @@ function load(){
       if(Array.isArray(j))throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
       if(!j||!j.ok)throw {auth:true,msg:(j&&j.ralat)||"Tidak dapat masuk."};
       if(EDIT&&!$("app").hidden)return;   // staf sedang mengisi panel: jangan lukis semula
+      if(!j.peranan)throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
+      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;
       DATA=j.data.map(norm).sort(sortFn);
       $("login").hidden=true;$("app").hidden=false;
       buildTher();render();
       var d=new Date();
-      $("stat").textContent="Dikemas kini "+fmt12(nowMin())+" · muat semula automatik setiap "+CFG.refreshSaat+" saat";      if(!TIMER)TIMER=setInterval(function(){if(!document.hidden&&KEY&&!EDIT)load()},CFG.refreshSaat*1000);
+      $("stat").textContent="["+ROLE+"] Dikemas kini "+fmt12(nowMin())+" · muat semula automatik setiap "+CFG.refreshSaat+" saat";      if(!TIMER)TIMER=setInterval(function(){if(!document.hidden&&KEY&&!EDIT)load()},CFG.refreshSaat*1000);
     })
     .catch(function(e){
       if(e&&e.auth){store(null);showLogin(e.msg);return}
@@ -540,7 +622,7 @@ function load(){
 $("lf").onsubmit=function(e){
   e.preventDefault();
   var k=$("kunci").value.trim();
-  if(!k){$("lerr").textContent="Sila masukkan kod staf.";return}
+  if(!k){$("lerr").textContent="Sila masukkan kata laluan.";return}
   KEY=k;$("masuk").disabled=true;$("lerr").textContent="Memeriksa...";
   store({k:k,remember:$("ingat").checked});
   load();
