@@ -70,6 +70,14 @@ button.full,.btn.full{width:100%;margin-top:14px}
  </div>
  <div class="card"><h2>Sejarah ganjaran</h2><div id="gl"></div></div>
  <div class="card"><h2>Sejarah tempahan</h2><div id="sl"></div></div>
+ <div class="card">
+  <h2>Tukar PIN</h2>
+  <label for="p0">PIN lama</label><input id="p0" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <label for="p1">PIN baharu</label><input id="p1" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <label for="p2">Ulang PIN baharu</label><input id="p2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <button type="button" class="full" id="tpin">Tukar PIN</button>
+  <div class="msg" id="pmsg"></div>
+ </div>
  <div class="out"><button type="button" id="keluar">Log keluar</button></div>
 </section>
 </main>
@@ -113,7 +121,22 @@ $("go").onclick=function(){
   p=mode==="daftar"?api("aksi=ahli_daftar&tel="+enc(tel)+"&pin="+enc(pin)+"&nama="+enc($("nama").value.trim())).then(function(j){if(!j||!j.ok)throw new Error((j&&j.ralat)||"Gagal.")}):Promise.resolve();
   p.then(function(){return masuk(tel,pin)}).catch(function(e){msg(e.message||"Gagal menyambung. Cuba lagi.")}).then(function(){b.disabled=false});
 };
-$("keluar").onclick=function(){try{sessionStorage.removeItem(SK)}catch(x){}$("pin").value="";$("pin2").value="";$("dash").hidden=true;$("login").hidden=false;msg("")};
+$("keluar").onclick=function(){$("p0").value=$("p1").value=$("p2").value="";pmsg("");try{sessionStorage.removeItem(SK)}catch(x){}$("pin").value="";$("pin2").value="";$("dash").hidden=true;$("login").hidden=false;msg("")};
+function pmsg(t,ok){var m=$("pmsg");m.textContent=t||"";m.className="msg"+(ok?" ok":"")}
+$("tpin").onclick=function(){
+  var p0=$("p0").value.trim(),p1=$("p1").value.trim(),p2=$("p2").value.trim(),b=$("tpin"),o=null;
+  try{o=JSON.parse(sessionStorage.getItem(SK)||"null")}catch(x){}
+  if(!o){pmsg("Sesi tamat. Sila log masuk semula.");return}
+  if(!/^\d{4}$/.test(p0)||!/^\d{4}$/.test(p1)){pmsg("PIN mesti 4 digit.");return}
+  if(p1!==p2){pmsg("PIN baharu tidak sama.");return}
+  if(p0===p1){pmsg("PIN baharu mesti berbeza daripada PIN lama.");return}
+  b.disabled=true;pmsg("Sila tunggu...",true);
+  api("aksi=ahli_tukarpin&tel="+enc(o.tel)+"&pin="+enc(p0)+"&pinbaru="+enc(p1)).then(function(j){
+    if(!j||!j.ok)throw new Error((j&&j.ralat)||"Gagal.");
+    try{sessionStorage.setItem(SK,JSON.stringify({tel:o.tel,pin:p1}))}catch(x){}
+    $("p0").value=$("p1").value=$("p2").value="";pmsg("PIN berjaya ditukar.",true);
+  }).catch(function(e){pmsg(e.message||"Gagal menyambung. Cuba lagi.")}).then(function(){b.disabled=false});
+};
 function baris(parent,tajuk,kecil,kanan,cls,pill,pcls){
   var r=el("div","row"),l=el("div","l");l.appendChild(el("b","",tajuk));if(kecil)l.appendChild(el("small","",kecil));
   if(pill)l.appendChild(el("span","pill"+(pcls?" "+pcls:""),pill));
