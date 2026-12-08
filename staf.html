@@ -94,7 +94,10 @@ button{font:inherit;cursor:pointer}
 .rcp .ad{text-align:center;font-size:.75rem;color:#666;margin:2px 0 10px}
 .rcp .tt{text-align:center;font-weight:700;letter-spacing:.08em;margin:8px 0;border-top:1px dashed #999;border-bottom:1px dashed #999;padding:6px 0}
 .rcp .ln{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
-.rcp .ln span:last-child{text-align:right;word-break:break-word}
+.rcp .ln span:last-child{text-align:right;white-space:nowrap;flex-shrink:0}
+.rcp .ln span:first-child{min-width:0}
+.rcp .sep{border-top:1px dashed #999;margin:8px 0}
+.rcp .kd{font-size:.78rem;color:#555;margin:0 0 4px;text-align:left}
 .rcp .ln.big{font-weight:700;border-top:1px solid #ccc;margin-top:4px;padding-top:6px}
 .rcp .ft{text-align:center;font-size:.75rem;color:#666;margin-top:12px}
 .rbtn{max-width:380px;margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -342,16 +345,16 @@ function showResit(rc,x){
       ln("Baki",rm(b.baki)+(b.baki<=0?" (LUNAS)":""));
       t+="\n"+(i+1)+". "+b.nama+"\n   "+rw+" · "+tk+"\n   Jumlah "+rm(b.jumlah)+" · Bayaran ini "+rm(b.amaun)+" · Baki "+rm(b.baki)+(b.baki<=0?" (LUNAS)":"");
     });
-    box.appendChild(el("div","tt",""));
-    ln("JUMLAH BAYARAN ("+rc.kaedah+")",rm(rc.amaun),true);
+    box.appendChild(el("div","sep",""));
+    ln("JUMLAH BAYARAN",rm(rc.amaun),true);box.appendChild(el("div","kd","Kaedah bayaran: "+rc.kaedah));
     t+="\n\n*Jumlah bayaran ("+rc.kaedah+"): "+rm(rc.amaun)+"*\n\nTerima kasih.";
   }else{
     pt=r.nama;ptel=r.tel;
     var L=[["No. resit",rc.no],["Tarikh bayar",rc.tarikh],["Pelanggan",r.nama],["Telefon",r.tel],
            ["Rawatan",r.rawatan+(r.tambah?" + "+r.tambah:"")],["Tarikh rawatan",fmtDay(x.d)+", "+fmt12(x.st)],["Bilangan orang",String(r.orang||1)]];
     L.forEach(function(a){ln(a[0],a[1])});
-    box.appendChild(el("div","tt",""));
-    ln("Jumlah",rm(rc.jumlah));ln("Bayaran ini ("+rc.kaedah+")",rm(rc.amaun));ln("Jumlah dibayar setakat ini",rm(rc.dibayar));
+    box.appendChild(el("div","sep",""));
+    ln("Jumlah",rm(rc.jumlah));ln("Bayaran ini",rm(rc.amaun));box.appendChild(el("div","kd","Kaedah bayaran: "+rc.kaedah));ln("Jumlah dibayar setakat ini",rm(rc.dibayar));
     ln("Baki",rm(rc.baki),true);ln("Status",rc.status==="Lunas"?"LUNAS":rc.status);
     t="*RESIT BAYARAN - "+CFG.spa.nama+"*\nNo: "+rc.no+"\nTarikh bayar: "+rc.tarikh+"\nPelanggan: "+r.nama+
       "\nRawatan: "+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\nTarikh rawatan: "+fmtDay(x.d)+", "+fmt12(x.st)+
