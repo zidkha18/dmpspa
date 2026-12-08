@@ -172,6 +172,8 @@ var CFG = {
   promoStart: "2026-12-01", promoEnd: "2026-12-31",
   tukarHarga: "2027-01-01",                  // mulai tarikh ini guna harga p27
   kaedah: ["Tunai","Pindahan Bank / DuitNow","Kad","E-Wallet"],
+  rujukan: ["Facebook","Instagram","TikTok","Website","WhatsApp Status","Flyer","Staff"],
+  kodStaf: ["WRZ","NAZ","NHA","NEM","SNA","NAA","RSD","PAE"],   // samakan dengan senarai dalam index.html
   spa: {nama:"De Melati Purnama Spa", alamat:"Spa Private PJS 10/2, Petaling Jaya", wa:"011-4578 7860"},
   pakej: [
     {n:"Pakej Sri Melati", d:90, p:188, p27:198},
@@ -186,7 +188,8 @@ var CFG = {
     {n:"Scrub Kaki", d:15, p:20},
     {n:"Scrub Full Body", d:20, p:35},
     {n:"Lulur Herba", d:30, p:40},
-    {n:"Mandi Bunga", d:15, p:25}
+    {n:"Mandi Bunga", d:15, p:25},
+    {n:"Urut Kepala (Migrain)", d:30, p:18}
   ]
 };
 // ===================
@@ -276,7 +279,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. "};
+var OKMSG={tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -566,6 +569,33 @@ function card(x,today,nm){
       buat(c,"naik",x,"&rawatan="+enc(CFG.pakej[+pj.value].n)+"&tambah="+enc(tm.join(", "))+"&jumlah="+enc(nj.toFixed(2))+"&tempoh="+enc(nt),"Menyimpan...");
     });
   });
+  if(LV>=3){
+    tool("Rujukan sumber","rujukan",function(){
+      pn.appendChild(el("div","ph","Rujukan sumber (dari mana pelanggan tahu)"));
+      pn.appendChild(el("div","meta","Sekarang: "+(r.rujukan||"-")+(r.kodstaf?" ("+r.kodstaf+")":"")));
+      var cur=String(r.rujukan||""),lain=/^Lain-lain/.test(cur);
+      var rs=el("select","rjs"),o0=el("option","","-- Pilih --");o0.value="";rs.appendChild(o0);
+      CFG.rujukan.concat(["Lain-lain"]).forEach(function(k){var o=el("option","",k);o.value=k;rs.appendChild(o)});
+      rs.value=lain?"Lain-lain":(CFG.rujukan.indexOf(cur)>-1?cur:"");
+      var ks=el("select","rjk"),k0=el("option","","-- Kod staf --");k0.value="";ks.appendChild(k0);
+      CFG.kodStaf.forEach(function(k){var o=el("option","",k);o.value=k;ks.appendChild(o)});
+      ks.value=String(r.kodstaf||"").toUpperCase();if(ks.value!==String(r.kodstaf||"").toUpperCase())ks.value="";
+      var tl=el("input","rjt");tl.type="text";tl.maxLength=80;tl.placeholder="Nyatakan sumber";tl.value=lain?cur.replace(/^Lain-lain:\s*/,""):"";
+      field(pn,"Sumber",rs);
+      var kw=el("div");field(kw,"Kod staf",ks);pn.appendChild(kw);
+      var lw=el("div");field(lw,"Nyatakan",tl);pn.appendChild(lw);
+      function vis(){kw.hidden=rs.value!=="Staff";lw.hidden=rs.value!=="Lain-lain"}
+      rs.onchange=vis;vis();
+      btns("Simpan",function(){
+        var v=rs.value;
+        if(!v){msg("Pilih sumber.",true);return}
+        if(v==="Staff"&&!ks.value){msg("Pilih kod staf.",true);return}
+        if(v==="Lain-lain"&&!tl.value.trim()){msg("Sila nyatakan sumber.",true);return}
+        var val=v==="Lain-lain"?"Lain-lain: "+tl.value.trim():v;
+        buat(c,"rujukan",x,"&rujukan="+enc(val)+"&kodstaf="+enc(v==="Staff"?ks.value:""),"Menyimpan...");
+      });
+    });
+  }
   c.appendChild(tools);c.appendChild(pn);
 
   // Batalkan tempahan (dengan pengesahan)
