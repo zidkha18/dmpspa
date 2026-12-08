@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ganjaran Pelanggan - De Melati Purnama Spa</title>
+<meta name="theme-color" content="#6b3f8f">
+<link rel="icon" type="image/png" href="ikon/icon-192.png">
+<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+<style>
+:root{--bg:#faf6fb;--card:#fff;--ink:#2a2130;--mute:#7a6a85;--line:#e4d9ea;--acc:#6b3f8f;--acc2:#efe4f6;--gold:#b8892e;--ok:#25a244;--bad:#c0392b;--warn:#8a5a00;--warnbg:#fff3d6;--okbg:#e2f5e7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1a141f;--card:#251c2c;--ink:#f3eaf7;--mute:#b5a6c0;--line:#3f3149;--acc:#c9a0e8;--acc2:#352642;--gold:#e0b45a;--bad:#ff8a7a;--warn:#ffd98a;--warnbg:#3b2f12;--okbg:#17321f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+.logo{display:block;margin:0 auto 6px;max-width:210px;width:60%}
+h1{font-size:1.35rem;margin:6px 0 2px;color:var(--acc);text-align:center}
+.sub{color:var(--mute);text-align:center;margin:0 0 16px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--gold);margin:0 0 10px}
+label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
+input{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+button,.btn{font:inherit;cursor:pointer;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;text-decoration:none;display:inline-block;text-align:center}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+button.full,.btn.full{width:100%;margin-top:14px}
+.tabs{display:flex;gap:8px;margin-bottom:6px}.tabs button{flex:1}.tabs button.on{background:var(--acc2);border-color:var(--acc);color:var(--acc);font-weight:600}
+.msg{margin-top:10px;font-size:.9rem;color:var(--bad)}.msg.ok{color:var(--ok)}
+.bal{text-align:center}.bal b{display:block;font-size:2.3rem;color:var(--acc);line-height:1.1}.bal span{color:var(--mute);font-size:.9rem}
+.kod{font-family:ui-monospace,Menlo,monospace;font-size:1.6rem;letter-spacing:.12em;text-align:center;background:var(--acc2);border-radius:10px;padding:10px;margin:6px 0;color:var(--acc);font-weight:700}
+.note{color:var(--mute);font-size:.88rem;margin:6px 0 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}.row .l{min-width:0}.row .l b{display:block}.row .l small{color:var(--mute)}
+.row .r{text-align:right;white-space:nowrap;font-weight:600}.pos{color:var(--ok)}.neg{color:var(--bad)}
+.pill{display:inline-block;font-size:.75rem;padding:2px 9px;border-radius:99px;background:var(--warnbg);color:var(--warn);margin-top:3px}.pill.ok{background:var(--okbg);color:var(--ok)}
+.out{text-align:center;margin-top:8px}.out button{border:0;background:none;color:var(--mute);text-decoration:underline}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="ikon/logo.png" alt="De Melati Purnama Spa">
+<h1>Ganjaran Pelanggan</h1>
+<p class="sub">Semak sejarah tempahan dan ganjaran rujukan anda.</p>
+
+<section id="login">
+ <div class="card">
+  <div class="tabs"><button type="button" id="tm" class="on">Log masuk</button><button type="button" id="td">Daftar PIN</button></div>
+  <div id="fnama" hidden><label for="nama">Nama seperti dalam tempahan</label><input id="nama" autocomplete="name" maxlength="80"></div>
+  <label for="tel">No. telefon (yang anda guna untuk menempah)</label>
+  <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="012-3456 7890">
+  <label for="pin" id="lpin">PIN 4 digit</label>
+  <input id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <div id="fpin2" hidden><label for="pin2">Ulang PIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></div>
+  <button type="button" class="pri full" id="go">Log masuk</button>
+  <div class="msg" id="lmsg"></div>
+  <p class="note" id="lnote">Pertama kali? Tekan "Daftar PIN". Anda perlu ada sekurang-kurangnya satu tempahan dengan nombor ini.</p>
+ </div>
+</section>
+
+<section id="dash" hidden>
+ <div class="card bal"><span id="hai"></span><b id="baki">RM0</b><span>baki ganjaran anda</span></div>
+ <div class="card">
+  <h2>Kod rujukan anda</h2>
+  <div class="kod" id="kod"></div>
+  <p class="note" id="cara"></p>
+  <a class="btn pri full" id="kongsi" target="_blank" rel="noopener">Kongsi kepada rakan (WhatsApp)</a>
+  <a class="btn full" id="tebus" target="_blank" rel="noopener">Tebus ganjaran</a>
+  <p class="note">Ganjaran ditebus sebagai diskaun pada tempahan anda yang seterusnya. Pihak spa akan mengesahkannya.</p>
+ </div>
+ <div class="card"><h2>Sejarah ganjaran</h2><div id="gl"></div></div>
+ <div class="card"><h2>Sejarah tempahan</h2><div id="sl"></div></div>
+ <div class="out"><button type="button" id="keluar">Log keluar</button></div>
+</section>
+</main>
+<script>
+var CFG={url:"https://script.google.com/macros/s/AKfycbwULjokWDlvZVB6jNkDiQS27hy_Rxnp5brwP2FhI_BTtJPG4gPwnffxzJzm88E-rRmU/exec",wa:"601145787860",nama:"De Melati Purnama Spa"};
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function rm(n){n=Math.round((+n||0)*100)/100;return "RM"+(n%1?n.toFixed(2):n)}
+function num(v){return parseFloat(String(v||"").replace(/[^0-9.]/g,""))||0}
+var mode="masuk",SK="dmp_ahli";
+function setMode(m){
+  mode=m;$("tm").className=m==="masuk"?"on":"";$("td").className=m==="daftar"?"on":"";
+  $("fnama").hidden=$("fpin2").hidden=m!=="daftar";
+  $("go").textContent=m==="masuk"?"Log masuk":"Daftar & log masuk";
+  $("lpin").textContent=m==="masuk"?"PIN 4 digit":"Pilih PIN 4 digit";
+  $("lnote").hidden=m!=="masuk";$("lmsg").textContent="";
+}
+$("tm").onclick=function(){setMode("masuk")};$("td").onclick=function(){setMode("daftar")};
+function msg(t,ok){var m=$("lmsg");m.textContent=t||"";m.className="msg"+(ok?" ok":"")}
+function api(q){
+  return fetch(CFG.url+"?"+q+"&x="+Date.now()).then(function(r){return r.json()});
+}
+function enc(s){return encodeURIComponent(s)}
+function masuk(tel,pin){
+  return api("aksi=ahli_masuk&tel="+enc(tel)+"&pin="+enc(pin)).then(function(j){
+    if(!j||!j.ok)throw new Error((j&&j.ralat)||"Gagal.");
+    try{sessionStorage.setItem(SK,JSON.stringify({tel:tel,pin:pin}))}catch(x){}
+    papar(j);
+  });
+}
+$("go").onclick=function(){
+  var tel=$("tel").value.trim(),pin=$("pin").value.trim(),b=$("go");
+  if(tel.replace(/\D/g,"").length<9){msg("Masukkan no. telefon yang sah.");return}
+  if(!/^\d{4}$/.test(pin)){msg("PIN mesti 4 digit.");return}
+  var p;
+  if(mode==="daftar"){
+    if(pin!==$("pin2").value.trim()){msg("PIN tidak sama.");return}
+    if($("nama").value.trim().length<2){msg("Masukkan nama seperti dalam tempahan.");return}
+  }
+  b.disabled=true;msg("Sila tunggu...",true);
+  p=mode==="daftar"?api("aksi=ahli_daftar&tel="+enc(tel)+"&pin="+enc(pin)+"&nama="+enc($("nama").value.trim())).then(function(j){if(!j||!j.ok)throw new Error((j&&j.ralat)||"Gagal.")}):Promise.resolve();
+  p.then(function(){return masuk(tel,pin)}).catch(function(e){msg(e.message||"Gagal menyambung. Cuba lagi.")}).then(function(){b.disabled=false});
+};
+$("keluar").onclick=function(){try{sessionStorage.removeItem(SK)}catch(x){}$("pin").value="";$("pin2").value="";$("dash").hidden=true;$("login").hidden=false;msg("")};
+function baris(parent,tajuk,kecil,kanan,cls,pill,pcls){
+  var r=el("div","row"),l=el("div","l");l.appendChild(el("b","",tajuk));if(kecil)l.appendChild(el("small","",kecil));
+  if(pill)l.appendChild(el("span","pill"+(pcls?" "+pcls:""),pill));
+  r.appendChild(l);r.appendChild(el("div","r"+(cls?" "+cls:""),kanan));parent.appendChild(r);
+}
+function papar(j){
+  $("login").hidden=true;$("dash").hidden=false;
+  $("hai").textContent="Salam, "+j.nama;
+  $("baki").textContent=rm(j.baki);$("kod").textContent=j.kod;
+  $("cara").textContent="Beri kod ini kepada rakan. Bila rakan menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
+  var idx=location.href.replace(/loyalty\.html.*$/,"index.html");
+  $("kongsi").href="https://wa.me/?text="+enc("Jom tempah urutan di "+CFG.nama+"! Masukkan kod rakan saya "+j.kod+" semasa menempah: "+idx);
+  $("tebus").href="https://wa.me/"+CFG.wa+"?text="+enc("Salam, saya "+j.nama+". Saya ingin tebus ganjaran "+rm(j.baki)+" untuk tempahan seterusnya. Kod saya: "+j.kod);
+  $("tebus").hidden=!(j.baki>0);
+  var g=$("gl");g.textContent="";
+  if(!j.ganjaran.length)g.appendChild(el("p","note","Belum ada ganjaran. Kongsi kod anda kepada rakan."));
+  j.ganjaran.forEach(function(x){var t=x.jenis==="Kredit";baris(g,t?"Ganjaran diterima":"Ganjaran ditebus",x.butir+" · "+x.tarikh,(t?"+":"−")+rm(x.amaun),t?"pos":"neg")});
+  var s=$("sl");s.textContent="";
+  if(!j.sejarah.length)s.appendChild(el("p","note","Tiada tempahan."));
+  j.sejarah.forEach(function(x){
+    var d=num(x.diskaun),k=x.tambah?" + "+x.tambah:"";
+    baris(s,x.rawatan+k,x.tarikh+" · "+x.masa+(d>0?" · diskaun "+rm(d):""),rm(num(x.jumlah)),"",x.status,x.status==="Lunas"?"ok":"");
+  });
+}
+(function(){
+  var o=null;try{o=JSON.parse(sessionStorage.getItem(SK)||"null")}catch(x){}
+  if(o&&o.tel&&o.pin)masuk(o.tel,o.pin).catch(function(){try{sessionStorage.removeItem(SK)}catch(x){}});
+})();
+</script>
+</body>
+</html>

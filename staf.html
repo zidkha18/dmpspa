@@ -238,7 +238,7 @@ function readStore(){try{return sessionStorage.getItem(SK)||localStorage.getItem
 function norm(r){
   var st=mins(r.masa),du=parseInt(r.tempoh,10)||60;
   var jm=rmNum(r.jumlah),pd=rmNum(r.dibayar);
-  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,disc:rmNum(r.diskaun),
+  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,disc:rmNum(r.diskaun),gj:rmNum(r.gj),
           ter:String(r.terapis||"").trim()};
 }
 function sortFn(a,b){
@@ -282,7 +282,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
+var OKMSG={tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -387,7 +387,7 @@ function card(x,today,nm){
   if(x.disc>0)bg.appendChild(el("span","badge ok","Diskaun "+rm(x.disc)));
   c.appendChild(bg);
   if(r.catatan)c.appendChild(el("div","note","Catatan: "+r.catatan));
-  c.appendChild(el("div","foot","Rujukan: "+(r.rujukan||"-")+(r.kodstaf?" ("+r.kodstaf+")":"")+" · "+rm(x.rm)+(x.disc>0?" (asal "+rm(x.rm+x.disc)+")":"")+" · Ditempah "+(r.cap||"-")));
+  c.appendChild(el("div","foot","Rujukan: "+(r.rujukan||"-")+(r.kodstaf?" ("+r.kodstaf+")":"")+" · "+rm(x.rm)+(x.disc>0?" (asal "+rm(x.rm+x.disc)+")":"")+(r.kodrakan?" · Kod rakan: "+r.kodrakan:"")+" · Ditempah "+(r.cap||"-")));
 
   var tel=digits(r.tel);
   if(tel){
@@ -611,6 +611,23 @@ function card(x,today,nm){
         rb.onclick=function(){buat(c,"diskaun",x,"&jenis=buang","Membuang diskaun...")};
         pn.lastChild.appendChild(rb);
       }
+    });
+    if(x.gj>0&&baki>0)tool("Tebus ganjaran","tebus",function(){
+      var maks=Math.min(x.gj,baki);
+      pn.appendChild(el("div","ph","Tebus ganjaran pelanggan"));
+      pn.appendChild(el("div","meta","Baki ganjaran "+rm(x.gj)+" · Baki tempahan "+rm(baki)+" · Maksimum boleh ditebus "+rm(maks)));
+      var am=el("input","tb");am.type="number";am.step="0.01";am.min="0";am.inputMode="decimal";am.value=String(r2(maks));
+      field(pn,"Amaun ditebus (RM)",am);
+      var pv=el("div","preview");pn.appendChild(pv);
+      function info(){var v=parseFloat(am.value)||0;
+        if(v<=0||v>maks+0.005){pv.textContent="Amaun mesti antara RM0.01 dan "+rm(maks)+".";pv.className="preview bad";return}
+        pv.textContent="Jumlah tempahan "+rm(x.rm)+" → "+rm(r2(x.rm-v))+" · baki ganjaran "+rm(r2(x.gj-v));pv.className="preview"}
+      am.oninput=info;info();
+      btns("Tebus",function(){
+        var v=parseFloat(am.value)||0;
+        if(v<=0||v>maks+0.005){msg("Amaun tidak sah.",true);return}
+        buat(c,"tebus",x,"&amaun="+enc(v.toFixed(2)),"Menebus...");
+      });
     });
     tool("Rujukan sumber","rujukan",function(){
       pn.appendChild(el("div","ph","Rujukan sumber (dari mana pelanggan tahu)"));

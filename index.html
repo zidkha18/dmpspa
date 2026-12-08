@@ -99,6 +99,8 @@ input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line
 <select id="ther"></select>
 <label for="ref">Dari mana anda tahu tentang kami?</label>
 <select id="ref"><option value="">-- Pilih --</option><option>Facebook</option><option>Instagram</option><option>TikTok</option><option>Website</option><option>WhatsApp Status</option><option>Flyer</option><option>Staff</option><option>Lain-lain</option></select>
+<label for="kr">Kod rakan (jika ada)</label><input id="kr" maxlength="10" autocapitalize="characters" autocomplete="off" placeholder="Contoh: DMPK7X2 (kod daripada rakan yang merujuk anda)">
+<div class="sub" style="font-size:.85rem;margin-top:6px"><a href="loyalty.html">Semak ganjaran &amp; sejarah tempahan anda</a></div>
 <div id="lnwrap" style="display:none"><label for="ln">Nyatakan dari mana</label><input id="ln" maxlength="60" placeholder="Contoh: kawan, Google, lalu depan kedai"></div>
 <div id="stwrap" style="display:none"><label for="stf">Kod staf</label><input id="stf" maxlength="5" placeholder="Masukkan kod staf" autocapitalize="characters"></div>
 <label for="note">Catatan (alahan, kawasan sakit, dll.)</label>
@@ -214,6 +216,7 @@ function applyDateRule(){
   gotoMonth(d.value);drawCal();drawSlots();
 }
 function rujukanTeks(){var r=$("ref").value;return r==="Lain-lain"?"Lain-lain: "+$("ln").value.trim():r}
+function kodRakan(){return $("kr").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"")}
 function stafKod(){return $("ref").value==="Staff"?$("stf").value.trim().toUpperCase():""}
 function drawSvcs(){
   var box=$("svcs");box.innerHTML="";
@@ -331,7 +334,7 @@ function msg(){
    "Masa: "+tm(slot)+" ("+mins()+" minit)\n"+
    "Bilangan orang: "+$("pax").value+"\n"+
    "Terapis: "+$("ther").value+"\n"+
-   "Rujukan: "+rujukanTeks()+(stafKod()?" (Kod staf: "+stafKod()+")":"")+"\n"+
+   "Rujukan: "+rujukanTeks()+(stafKod()?" (Kod staf: "+stafKod()+")":"")+(kodRakan()?"\nKod rakan: "+kodRakan():"")+"\n"+
    "Catatan: "+($("note").value.trim()||"-")+"\n"+
    "Anggaran: RM"+total();
 }
@@ -350,7 +353,7 @@ function logBooking(){
       nama:$("name").value.trim(),telefon:fmtPhone($("phone").value),rawatan:s.n,
       tambahan:addList().map(function(a){return a.n}).join(", "),
       tarikh:$("date").value,masa:tm24(slot),orang:$("pax").value,terapis:$("ther").value,
-      catatan:$("note").value.trim(),jumlah:total(),tempoh:mins(),rujukan:rujukanTeks(),kodstaf:stafKod()})});
+      catatan:$("note").value.trim(),jumlah:total(),tempoh:mins(),rujukan:rujukanTeks(),kodstaf:stafKod(),kodrakan:kodRakan()})});
   }catch(x){}
 }
 $("ref").onchange=function(){$("stwrap").style.display=this.value==="Staff"?"block":"none";$("lnwrap").style.display=this.value==="Lain-lain"?"block":"none"};
