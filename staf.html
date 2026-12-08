@@ -192,7 +192,7 @@ var CFG = {
     {n:"Scrub Full Body", d:20, p:35},
     {n:"Lulur Herba", d:30, p:40},
     {n:"Mandi Bunga", d:15, p:25},
-    {n:"Urut Kepala (Migrain)", d:30, p:18}
+    {n:"Urut Kepala (Migrain)", d:15, p:20}
   ]
 };
 // ===================
@@ -238,7 +238,7 @@ function readStore(){try{return sessionStorage.getItem(SK)||localStorage.getItem
 function norm(r){
   var st=mins(r.masa),du=parseInt(r.tempoh,10)||60;
   var jm=rmNum(r.jumlah),pd=rmNum(r.dibayar);
-  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,disc:rmNum(r.diskaun),gj:rmNum(r.gj),
+  return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,disc:rmNum(r.diskaun),gj:rmNum(r.gj),ahli:!!r.ahli,
           ter:String(r.terapis||"").trim()};
 }
 function sortFn(a,b){
@@ -282,7 +282,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
+var OKMSG={setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -326,6 +326,15 @@ function resitDari(x){
   }
   return {no:r.resit,tarikh:r.tbayar,amaun:rmNum(r.bterakhir),kaedah:r.kaedah,oleh:r.oleh,
           jumlah:x.rm,diskaun:x.disc,dibayar:x.paid,baki:Math.max(0,r2(x.rm-x.paid)),status:r.sb||""};
+}
+function tunjukPin(j){
+  var o=el("div","");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:99;padding:16px";
+  var b=el("div","");b.style.cssText="background:var(--card,#fff);color:var(--ink,#222);border-radius:14px;padding:20px;max-width:340px;width:100%;text-align:center";
+  b.appendChild(el("div","",j.nama));
+  var p=el("div","",j.pin);p.style.cssText="font-size:2.6rem;font-weight:700;letter-spacing:.3em;margin:10px 0;font-family:ui-monospace,monospace";b.appendChild(p);
+  b.appendChild(el("div","meta","PIN baharu (kod rujukan: "+j.kod+"). Sampaikan kepada pelanggan, kemudian tutup. PIN ini tidak akan dipaparkan lagi."));
+  var t=el("button","sm","Tutup");t.type="button";t.style.marginTop="12px";t.onclick=function(){o.remove()};b.appendChild(t);
+  o.appendChild(b);document.body.appendChild(o);
 }
 function showResit(rc,x){
   var r=x.r,box=$("rcp");box.textContent="";
@@ -627,6 +636,13 @@ function card(x,today,nm){
         var v=parseFloat(am.value)||0;
         if(v<=0||v>maks+0.005){msg("Amaun tidak sah.",true);return}
         buat(c,"tebus",x,"&amaun="+enc(v.toFixed(2)),"Menebus...");
+      });
+    });
+    if(x.ahli)tool("Set semula PIN","setpin",function(){
+      pn.appendChild(el("div","ph","Set semula PIN ahli ganjaran"));
+      pn.appendChild(el("div","meta","Untuk pelanggan yang lupa PIN. PIN lama tidak lagi berfungsi. Kod rujukan dan baki ganjaran kekal. Beritahu PIN baharu kepada pelanggan sendiri sahaja."));
+      btns("Jana PIN baharu",function(){
+        buat(c,"setpin",x,"","Menjana PIN...",function(j){tunjukPin(j)});
       });
     });
     tool("Rujukan sumber","rujukan",function(){
