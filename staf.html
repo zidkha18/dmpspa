@@ -359,7 +359,7 @@ function laporanKomisen(bulan){
       var bt=el("div","");bt.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
       var ln=j.baris.filter(function(y){return y.kod===st.kod});
       if(ln.length){var d=el("button","sm","Butiran");d.type="button";var det=el("div","");det.hidden=true;
-        ln.forEach(function(y){det.appendChild(el("div","meta",y.pel+" · "+y.rawatan+" · "+y.tempahan+" · "+rm(y.jumlah)+" → "+rm(y.komisen)+" ["+y.status+"]"))});
+        ln.forEach(function(y){det.appendChild(el("div","meta",y.pel+" · "+y.rawatan+" · "+y.tempahan+" · "+rm(y.jumlah)+" → "+rm(y.komisen)+" ["+y.status+"]"+(y.nota?" ⚠ "+y.nota:"")))});
         d.onclick=function(){det.hidden=!det.hidden};bt.appendChild(d);r.appendChild(bt);r.appendChild(det)}
       else r.appendChild(bt);
       if(st.belum>0){var p=el("button","sm","Tandakan dibayar");p.type="button";p.onclick=function(){
@@ -373,9 +373,9 @@ function laporanKomisen(bulan){
           tunjukPin({nama:"Staf "+k.kod,pin:k.pin,nota:"PIN komisen peribadi staf "+k.kod+". Beritahu staf itu sahaja."})}).catch(function(e){pn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};bt.appendChild(pn);
       b.appendChild(r);
     });
-    var jn=el("button","sm","Kira komisen tempahan lama");jn.type="button";jn.style.marginTop="10px";
-    jn.onclick=function(){jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
-      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan);setTimeout(function(){$("stat").textContent="Komisen tempahan lama ditambah: "+k.tambah+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
+    var jn=el("button","sm","Masukkan komisen sejak 1/12/26");jn.type="button";jn.style.marginTop="10px";
+    jn.onclick=function(){if(!confirm("Masukkan semua komisen tempahan berkod staf bermula 1/12/26 hingga hari ini? Tempahan yang bayarannya belum direkod dalam app turut dimasukkan (ditanda amaran). Selamat diulang."))return;jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
+      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
 }
