@@ -66,7 +66,7 @@ button.full,.btn.full{width:100%;margin-top:14px}
   <p class="note" id="cara"></p>
   <a class="btn pri full" id="kongsi" target="_blank" rel="noopener">Kongsi kepada rakan (WhatsApp)</a>
   <a class="btn full" id="tebus" target="_blank" rel="noopener">Tebus ganjaran</a>
-  <p class="note">Ganjaran ditebus sebagai diskaun pada tempahan anda yang seterusnya. Pihak spa akan mengesahkannya.</p>
+  <p class="note">Ganjaran ditebus sebagai diskaun pada tempahan anda sendiri atau tempahan rakan anda. Nyatakan nama rakan dalam mesej WhatsApp. Pihak spa akan mengesahkannya.</p>
  </div>
  <div class="card"><h2>Sejarah ganjaran</h2><div id="gl"></div></div>
  <div class="card"><h2>Sejarah tempahan</h2><div id="sl"></div></div>
@@ -146,10 +146,10 @@ function papar(j){
   $("login").hidden=true;$("dash").hidden=false;
   $("hai").textContent="Salam, "+j.nama;
   $("baki").textContent=rm(j.baki);$("kod").textContent=j.kod;
-  $("cara").textContent="Beri kod ini kepada rakan. Bila rakan menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
+  $("cara").textContent="Beri kod ini kepada rakan. Bila rakan yang belum menjadi member menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
   var idx=location.href.replace(/loyalty\.html.*$/,"index.html");
   $("kongsi").href="https://wa.me/?text="+enc("Jom tempah urutan di "+CFG.nama+"! Masukkan kod rakan saya "+j.kod+" semasa menempah: "+idx);
-  $("tebus").href="https://wa.me/"+CFG.wa+"?text="+enc("Salam, saya "+j.nama+". Saya ingin tebus ganjaran "+rm(j.baki)+" untuk tempahan seterusnya. Kod saya: "+j.kod);
+  $("tebus").href="https://wa.me/"+CFG.wa+"?text="+enc("Salam, saya "+j.nama+". Saya ingin tebus ganjaran RM___ (baki "+rm(j.baki)+") untuk tempahan: (nama & tarikh tempahan saya / rakan). Kod saya: "+j.kod);
   $("tebus").hidden=!(j.baki>0);
   var g=$("gl");g.textContent="";
   if(!j.ganjaran.length)g.appendChild(el("p","note","Belum ada ganjaran. Kongsi kod anda kepada rakan."));
