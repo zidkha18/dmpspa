@@ -135,6 +135,7 @@ button{font:inherit;cursor:pointer}
       <div class="stat" id="stat">Memuat...</div>
     </div>
     <div class="btns">
+      <button class="sm" id="ptr" type="button">Papan terapis</button>
       <button class="sm" id="kms" type="button">Komisen saya</button>
       <button class="sm" id="klap" type="button" hidden>Laporan komisen</button>
     </div>
@@ -354,9 +355,9 @@ function laporanKomisen(bulan){
     var bs=pilihBulan(j.bulanList,j.bulan,function(v){b.parentNode.remove();laporanKomisen(v)});bs.style.marginBottom="8px";b.appendChild(bs);
     b.appendChild(el("div","meta","Jumlah bulan ini: "+rm(j.jumlah.komisen)+" ("+j.jumlah.bil+" tempahan) · belum dibayar "+rm(j.jumlah.belum)));
     var msg=el("div","cmsg","");
-    j.staf.forEach(function(st){
+    j.staf.concat(j.terapis||[]).forEach(function(st){
       var r=el("div","");r.style.cssText="border-top:1px solid var(--line,#ddd);padding:10px 0";
-      r.appendChild(el("b","",st.kod+" · "+rm(st.komisen)));
+      r.appendChild(el("b","",st.kod+(st.t?" (terapis)":"")+" · "+rm(st.komisen)));
       r.appendChild(el("div","meta",st.bil+" tempahan · jumlah jualan "+rm(st.jumlah)+" · belum dibayar "+rm(st.belum)+" · dibayar "+rm(st.dibayar)));
       var bt=el("div","");bt.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
       var ln=j.baris.filter(function(y){return y.kod===st.kod});
@@ -381,12 +382,32 @@ function laporanKomisen(bulan){
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
 }
+function papanTerapis(bulan){
+  var b=kotak("Papan terapis");b.appendChild(el("div","meta","Memuat..."));
+  api("aksi=papan_terapis&kunci="+enc(KEY)+(bulan?"&bulan="+enc(bulan):"")).then(function(j){
+    if(!j||!j.ok){if(j&&j.auth){store(null);showLogin(j.ralat);return}throw new Error((j&&j.ralat)||"Gagal.")}
+    b.textContent="";
+    var h=el("div","");h.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px";
+    h.appendChild(el("b","","Papan terapis"));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};h.appendChild(x);b.appendChild(h);
+    var bs=pilihBulan(j.bulanList,j.bulan,function(v){b.parentNode.remove();papanTerapis(v)});bs.style.marginBottom="8px";b.appendChild(bs);
+    b.appendChild(el("div","meta","Komisen "+j.pct+"% daripada setiap tempahan Lunas yang anda layan. Dikemas kini terus bila bayaran direkod."));
+    var medal=["🥇","🥈","🥉"];
+    j.papan.forEach(function(t,i){
+      var r=el("div","");r.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line,#ddd);padding:12px 0";
+      var l=el("div","");var n=el("b","",(medal[i]&&t.komisen>0?medal[i]:(i+1)+".")+" "+t.nama);l.appendChild(n);l.appendChild(el("div","meta",t.bil+" tempahan"));
+      var v2=el("div","",rm(t.komisen));v2.style.cssText="font-size:1.25rem;font-weight:700";
+      r.appendChild(l);r.appendChild(v2);b.appendChild(r);
+    });
+    b.appendChild(el("div","meta","Untuk lihat butiran tempahan anda, guna Komisen saya (perlu PIN)."));
+  }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
+}
 function komisenSaya(kodAwal,pinAwal,bulan){
   var b=kotak("Komisen saya");
-  var ks=el("select","");CFG.kodStaf.forEach(function(k){var o=el("option","",k);o.value=k;if(k===kodAwal)o.selected=true;ks.appendChild(o)});
+  var ks=el("select","");
+  [["Kod staf",CFG.kodStaf],["Terapis",CFG.terapis]].forEach(function(g){var og=el("optgroup","");og.label=g[0];g[1].forEach(function(k){var o=el("option","",k);o.value=k;if(k===kodAwal)o.selected=true;og.appendChild(o)});ks.appendChild(og)});
   var pn=el("input","");pn.type="password";pn.inputMode="numeric";pn.maxLength=4;pn.placeholder="PIN 4 digit";pn.autocomplete="off";if(pinAwal)pn.value=pinAwal;
   var go=el("button","sm","Semak");go.type="button";var hasil=el("div",""),msg=el("div","cmsg","");
-  [el("div","meta","Kod staf anda"),ks,el("div","meta","PIN peribadi (diberi oleh SYSADMIN)"),pn,go,msg,hasil].forEach(function(n){n.style&&(n.style.marginTop=n===go?"8px":"4px");b.appendChild(n)});
+  [el("div","meta","Kod staf atau nama terapis anda"),ks,el("div","meta","PIN peribadi (diberi oleh SYSADMIN)"),pn,go,msg,hasil].forEach(function(n){n.style&&(n.style.marginTop=n===go?"8px":"4px");b.appendChild(n)});
   function semak(bl){
     go.disabled=true;msg.className="cmsg";msg.textContent="Menyemak...";
     api("aksi=komisen_saya&kod="+enc(ks.value)+"&pin="+enc(pn.value.trim())+(bl?"&bulan="+enc(bl):"")).then(function(j){
@@ -836,6 +857,7 @@ $("lf").onsubmit=function(e){
 $("muat").onclick=function(){EDIT=false;load()};
 $("keluar").onclick=keluar;
 $("kms").onclick=function(){komisenSaya()};
+$("ptr").onclick=function(){papanTerapis()};
 $("klap").onclick=function(){laporanKomisen()};
 $("chips").onclick=function(e){
   var v=e.target&&e.target.dataset&&e.target.dataset.v;if(!v)return;
@@ -873,6 +895,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 32 · 9 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 33 · 10 Dis 2026</div>
 </body>
 </html>
