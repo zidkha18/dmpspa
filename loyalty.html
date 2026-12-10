@@ -5,9 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ganjaran Pelanggan - De Melati Purnama Spa</title>
 <meta name="theme-color" content="#6b3f8f">
-<link rel="icon" type="image/png" href="ikon/icon-192.png">
-<link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+<link rel="manifest" href="ahli.webmanifest">
+<link rel="icon" type="image/png" href="ikon/ahli-icon-192.png">
+<link rel="apple-touch-icon" href="ikon/ahli-apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DMP Ahli">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
+#pwa{margin:10px 0 0;text-align:center}#pwa button{font:inherit;font-size:.85rem;padding:7px 14px;border-radius:99px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}#pwa .hint{font-size:.8rem;color:var(--mute);margin:6px 0 0}
 :root{--bg:#faf6fb;--card:#fff;--ink:#2a2130;--mute:#7a6a85;--line:#e4d9ea;--acc:#6b3f8f;--acc2:#efe4f6;--gold:#b8892e;--ok:#25a244;--bad:#c0392b;--warn:#8a5a00;--warnbg:#fff3d6;--okbg:#e2f5e7;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#1a141f;--card:#251c2c;--ink:#f3eaf7;--mute:#b5a6c0;--line:#3f3149;--acc:#c9a0e8;--acc2:#352642;--gold:#e0b45a;--bad:#ff8a7a;--warn:#ffd98a;--warnbg:#3b2f12;--okbg:#17321f;color-scheme:dark}}
 *{box-sizing:border-box}
@@ -42,6 +48,7 @@ button.full,.btn.full{width:100%;margin-top:14px}
 <img class="logo" src="ikon/logo.png" alt="De Melati Purnama Spa">
 <h1>Ganjaran Pelanggan</h1>
 <p class="sub">Semak sejarah tempahan dan ganjaran rujukan anda.</p>
+<div id="pwa" hidden><button type="button">Pasang app di telefon</button><p class="hint" hidden>Di Safari iPhone: tekan butang Kongsi (kotak dengan anak panah ke atas), kemudian pilih &quot;Tambah ke Skrin Utama&quot;.</p></div>
 
 <section id="login">
  <div class="card">
@@ -167,6 +174,23 @@ function papar(j){
   if(o&&o.tel&&o.pin)masuk(o.tel,o.pin).catch(function(){try{sessionStorage.removeItem(SK)}catch(x){}});
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 38 · 11 Dis 2026</div>
+<script>
+(function(){
+  try{
+    if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+    var box=document.getElementById("pwa");if(!box)return;
+    if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone)return;
+    var dp=null,b=box.querySelector("button"),h=box.querySelector(".hint");
+    window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;box.hidden=false});
+    window.addEventListener("appinstalled",function(){box.hidden=true});
+    if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream)box.hidden=false;
+    b.onclick=function(){
+      if(dp){dp.prompt();dp.userChoice.then(function(){dp=null;box.hidden=true},function(){})}
+      else{h.hidden=!h.hidden}
+    };
+  }catch(x){}
+})();
+</script>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 40 · 11 Dis 2026</div>
 </body>
 </html>
