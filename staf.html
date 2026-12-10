@@ -393,12 +393,12 @@ function laporanJualan(tarikh){
   if(tarikh&&!SEMUA&&tarikh<dariTarikh()){SEMUA=true;load().then(function(){laporanJualan(tarikh)});return}
   var hari=tarikh||todayIso(), b=kotak("SPA SALES");
   var ym=hari.slice(0,7), mula=ym+"-01", dd=hari.slice(8,10)+"/"+hari.slice(5,7)+"/"+hari.slice(2,4);
-  var harian=0,sampai=0,bayar=0,bil=0,bilHari=0,pel={},pelHari={},tamu=0;
+  var harian=0,sampai=0,bayar=0,bil=0,bilHari=0,pel={},pelHari={},tamu=0,tamuHari=0;
   DATA.forEach(function(x){
     if(!x.d||x.d<mula||x.d>hari)return;
     var kp=String(x.r.tel||"").replace(/\D/g,"")||String(x.r.nama||"").toLowerCase();
     sampai+=x.rm;bayar+=Math.min(x.paid,x.rm);bil++;pel[kp]=1;tamu+=parseInt(x.r.orang,10)||1;
-    if(x.d===hari){harian+=x.rm;bilHari++;pelHari[kp]=1}
+    if(x.d===hari){harian+=x.rm;bilHari++;pelHari[kp]=1;tamuHari+=parseInt(x.r.orang,10)||1}
   });
   var nPel=Object.keys(pel).length, nPelHari=Object.keys(pelHari).length;
   harian=r2(harian);sampai=r2(sampai);bayar=r2(bayar);
@@ -411,16 +411,16 @@ function laporanJualan(tarikh){
     baris.forEach(function(r){var d=el("div","");d.style.cssText="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#ddd)";if(r[2])d.style.fontWeight="700";d.appendChild(el("span","",r[0]));d.appendChild(el("span","",r[1]));t.appendChild(d)});
     b.appendChild(t);
   }
-  jadual("Date",[[dd,rj(harian)],["Customers on "+dd,String(nPelHari)]],"Daily Sales");
-  jadual("Description",[["Sales Target",rj(sasaran)],["Sales to Date",rj(sampai)],["Customers to Date",String(nPel)],[lebih>0?"Target Exceeded By":"Sales Shortfall",rj(lebih>0?lebih:kurang),true]],"Amount");
+  jadual("Date",[[dd,rj(harian)],["Customers on "+dd,String(nPelHari)],["Sessions on "+dd,String(tamuHari)]],"Daily Sales");
+  jadual("Description",[["Sales Target",rj(sasaran)],["Sales to Date",rj(sampai)],["Customers to Date",String(nPel)],["Sessions to Date",String(tamu)],[lebih>0?"Target Exceeded By":"Sales Shortfall",rj(lebih>0?lebih:kurang),true]],"Amount");
   var bar=el("div","");bar.style.cssText="height:10px;border-radius:6px;background:var(--line,#ddd);overflow:hidden;margin:2px 0 6px";
   var fill=el("div","");fill.style.cssText="height:100%;width:"+pct+"%;background:var(--acc,#6b3f8f)";bar.appendChild(fill);b.appendChild(bar);
-  b.appendChild(el("div","meta",pct+"% of target · "+bil+" bookings and "+tamu+" guests this month · "+bilHari+" bookings on "+dd));
-  b.appendChild(el("div","meta","Customers = unique customers (by phone number); a customer who books more than once is counted once."));
+  b.appendChild(el("div","meta",pct+"% of target · "+bil+" bookings this month"));
+  b.appendChild(el("div","meta","Customers = unique customers (by phone number); a customer who books more than once is counted once. Sessions = number of people treated (a customer who books 3 times = 1 customer, 3 sessions; one booking for 2 people = 2 sessions)."));
   b.appendChild(el("div","meta","Collected (paid) to date: "+rj(bayar)));
   if(kurang>0&&baki>0)b.appendChild(el("div","meta","Needed per day for the remaining "+baki+" day"+(baki>1?"s":"")+": "+rj(r2(kurang/baki))));
   b.appendChild(el("div","meta","Sales = total value of bookings by treatment date (cancelled bookings excluded). Updates automatically."));
-  var tx=["SPA SALES","Date: "+dd,"Daily Sales: "+rj(harian),"Customers on "+dd+": "+nPelHari,"","Sales Target: "+rj(sasaran),"Sales to Date: "+rj(sampai),"Customers to Date: "+nPel,(lebih>0?"Target Exceeded By: "+rj(lebih):"Sales Shortfall: "+rj(kurang))].join("\n");
+  var tx=["SPA SALES","Date: "+dd,"Daily Sales: "+rj(harian),"Customers on "+dd+": "+nPelHari,"Sessions on "+dd+": "+tamuHari,"","Sales Target: "+rj(sasaran),"Sales to Date: "+rj(sampai),"Customers to Date: "+nPel,"Sessions to Date: "+tamu,(lebih>0?"Target Exceeded By: "+rj(lebih):"Sales Shortfall: "+rj(kurang))].join("\n");
   var bt=el("div","");bt.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
   var cp=el("button","sm","Salin laporan");cp.type="button";cp.onclick=function(){
     var done=function(){cp.textContent="Disalin ✓"};
@@ -972,6 +972,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 38 · 11 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 39 · 11 Dis 2026</div>
 </body>
 </html>
