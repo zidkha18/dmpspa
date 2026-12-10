@@ -1,6 +1,6 @@
 // Service worker DMP Spa. Halaman sentiasa diambil dari internet dahulu (supaya kemas kini cepat sampai);
 // salinan simpanan hanya digunakan bila tiada talian. Permintaan ke Google (tempahan/staf) TIDAK disentuh.
-var V = "dmp-v3";
+var V = "dmp-v4";
 var SHELL = ["./", "./index.html", "./staf.html", "./loyalty.html", "./manifest.webmanifest", "./staf.webmanifest",
              "./ikon/icon-192.png", "./ikon/staf-icon-192.png", "./ikon/logo.png"];
 
@@ -26,7 +26,8 @@ self.addEventListener("fetch", function (e) {
   var isPage = req.mode === "navigate" || /\.(html)$/.test(url.pathname) || url.pathname.slice(-1) === "/";
   if (isPage) {
     e.respondWith(
-      fetch(req).then(function (res) {
+      // no-cache: sentiasa semak dengan GitHub supaya versi baharu terus muncul (tidak guna salinan lama pelayar)
+      fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(function (res) {
         if (res && res.ok) { var cp = res.clone(); caches.open(V).then(function (c) { c.put(req, cp); }); }
         return res;
       }).catch(function () {

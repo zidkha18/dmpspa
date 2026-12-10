@@ -147,18 +147,19 @@ function papar(j){
   $("hai").textContent="Salam, "+j.nama;
   $("baki").textContent=rm(j.baki);$("kod").textContent=j.kod;
   $("cara").textContent="Beri kod ini kepada rakan. Bila rakan yang belum menjadi member menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
-  var idx=location.href.replace(/loyalty\.html.*$/,"index.html");
-  $("kongsi").href="https://wa.me/?text="+enc("Jom tempah urutan di "+CFG.nama+"! Masukkan kod rakan saya "+j.kod+" semasa menempah: "+idx);
+  var idx=new URL("index.html?kod="+enc(j.kod),location.href).href;
+  $("kongsi").href="https://wa.me/?text="+enc("Jom tempah urutan di "+CFG.nama+"! Guna pautan ini, kod rakan saya ("+j.kod+") akan diisi secara automatik: "+idx);
   $("tebus").href="https://wa.me/"+CFG.wa+"?text="+enc("Salam, saya "+j.nama+". Saya ingin tebus ganjaran RM___ (baki "+rm(j.baki)+") untuk tempahan: (nama & tarikh tempahan saya / rakan). Kod saya: "+j.kod);
   $("tebus").hidden=!(j.baki>0);
   var g=$("gl");g.textContent="";
   if(!j.ganjaran.length)g.appendChild(el("p","note","Belum ada ganjaran. Kongsi kod anda kepada rakan."));
-  j.ganjaran.forEach(function(x){var t=x.jenis==="Kredit";baris(g,t?"Ganjaran diterima":"Ganjaran ditebus",x.butir+" · "+x.tarikh,(t?"+":"−")+rm(x.amaun),t?"pos":"neg")});
+  j.ganjaran.forEach(function(x){var t=x.jenis==="Kredit";baris(g,t?(/Pulangan/.test(x.butir)?"Ganjaran dipulangkan":"Ganjaran diterima"):(x.jenis==="Tebus"?"Ganjaran ditebus":"Pelarasan"),x.butir+" · "+x.tarikh,(t?"+":"−")+rm(x.amaun),t?"pos":"neg")});
   var s=$("sl");s.textContent="";
   if(!j.sejarah.length)s.appendChild(el("p","note","Tiada tempahan."));
   j.sejarah.forEach(function(x){
     var d=num(x.diskaun),k=x.tambah?" + "+x.tambah:"";
-    baris(s,x.rawatan+k,x.tarikh+" · "+x.masa+(d>0?" · diskaun "+rm(d):""),rm(num(x.jumlah)),"",x.status,x.status==="Lunas"?"ok":"");
+    var dpn=x.iso&&x.iso>=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"})&&x.status!=="Lunas";
+    baris(s,x.rawatan+k,x.tarikh+" · "+x.masa+(d>0?" · diskaun "+rm(d):""),rm(num(x.jumlah)),"",dpn?"Akan datang"+(x.status==="Deposit"?" · deposit dibayar":""):x.status,x.status==="Lunas"?"ok":"");
   });
 }
 (function(){
@@ -166,6 +167,6 @@ function papar(j){
   if(o&&o.tel&&o.pin)masuk(o.tel,o.pin).catch(function(){try{sessionStorage.removeItem(SK)}catch(x){}});
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 31 · 9 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 36 · 11 Dis 2026</div>
 </body>
 </html>

@@ -135,6 +135,7 @@ button{font:inherit;cursor:pointer}
       <div class="stat" id="stat">Memuat...</div>
     </div>
     <div class="btns">
+      <button class="sm" id="lj" type="button" hidden>Laporan jualan</button>
       <button class="sm" id="ptr" type="button">Papan terapis</button>
       <button class="sm" id="kms" type="button">Komisen saya</button>
       <button class="sm" id="klap" type="button" hidden>Laporan komisen</button>
@@ -145,6 +146,7 @@ button{font:inherit;cursor:pointer}
     <button type="button" class="chip on" data-v="today">Hari ini</button>
     <button type="button" class="chip" data-v="tomorrow">Esok</button>
     <button type="button" class="chip" data-v="upcoming">Akan datang</button>
+    <button type="button" class="chip" data-v="unpaid">Belum lunas</button>
     <button type="button" class="chip" data-v="all">Semua</button>
   </div>
   <div class="row">
@@ -156,6 +158,7 @@ button{font:inherit;cursor:pointer}
 
   <div class="sum" id="sum"></div>
   <div id="list"></div>
+  <div class="meta" id="sejarah" style="text-align:center;margin-top:14px"></div>
   <div class="botbtns"><button class="sm" id="muat" type="button">Muat semula</button><button class="sm" id="keluar" type="button">Keluar</button></div>
 </section>
 
@@ -202,7 +205,7 @@ var CFG = {
 };
 // ===================
 var $ = function(i){return document.getElementById(i)};
-var DATA = [], VIEW = "today", KEY = "", TIMER = null, EDIT = false, ROLE = "", LV = 0;
+var SEMUA = false, SASARAN = 15000, DATA = [], VIEW = "today", KEY = "", TIMER = null, EDIT = false, ROLE = "", LV = 0;
 var SK = "dmp_staf_kunci";
 function enc(v){return encodeURIComponent(String(v==null?"":v))}
 
@@ -217,6 +220,7 @@ function to24(s){
 }
 function mins(s){var t=to24(s).split(":");return parseInt(t[0],10)*60+parseInt(t[1],10)}
 function fmt12(min){var h=Math.floor(min/60)%24,m=min%60,ap=h>=12?"PM":"AM";h=h%12||12;return pad(h)+":"+pad(m)+" "+ap}
+function dariTarikh(){var t=todayIso(),y=+t.slice(0,4),m=+t.slice(5,7)-1;if(m<1){m=12;y--}return y+"-"+pad(m)+"-01"}
 function todayIso(){return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"})}
 function nowMin(){
   var p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kuala_Lumpur",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date()).split(":");
@@ -259,6 +263,7 @@ function filtered(){
     if(VIEW==="tomorrow"&&x.d!==addDays(t,1))return false;
     if(VIEW==="upcoming"&&!(x.d>=t))return false;
     if(VIEW==="date"&&x.d!==pd)return false;
+    if(VIEW==="unpaid"&&!(x.d<=t&&r2(x.rm-x.paid)>0.004))return false;
     if(tf==="__none"&&x.ter)return false;
     if(tf&&tf!=="__none"&&x.ter.toLowerCase()!==tf.toLowerCase())return false;
     if(q){
@@ -287,7 +292,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
+var OKMSG={batal_laras:"",setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -381,6 +386,57 @@ function laporanKomisen(bulan){
       if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
+}
+function rj(n){n=r2(n);return "RM"+n.toLocaleString("en-US",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})}
+function laporanJualan(tarikh){
+  if(tarikh&&!SEMUA&&tarikh<dariTarikh()){SEMUA=true;load().then(function(){laporanJualan(tarikh)});return}
+  var hari=tarikh||todayIso(), b=kotak("SPA SALES");
+  var ym=hari.slice(0,7), mula=ym+"-01", dd=hari.slice(8,10)+"/"+hari.slice(5,7)+"/"+hari.slice(2,4);
+  var harian=0,sampai=0,bayar=0,bil=0,bilHari=0,pel={},pelHari={},tamu=0;
+  DATA.forEach(function(x){
+    if(!x.d||x.d<mula||x.d>hari)return;
+    var kp=String(x.r.tel||"").replace(/\D/g,"")||String(x.r.nama||"").toLowerCase();
+    sampai+=x.rm;bayar+=Math.min(x.paid,x.rm);bil++;pel[kp]=1;tamu+=parseInt(x.r.orang,10)||1;
+    if(x.d===hari){harian+=x.rm;bilHari++;pelHari[kp]=1}
+  });
+  var nPel=Object.keys(pel).length, nPelHari=Object.keys(pelHari).length;
+  harian=r2(harian);sampai=r2(sampai);bayar=r2(bayar);
+  var sasaran=SASARAN, kurang=r2(Math.max(0,sasaran-sampai)), lebih=r2(Math.max(0,sampai-sasaran));
+  var dim=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(), baki=dim-(+hari.slice(8,10)), pct=sasaran>0?Math.min(100,Math.round(sampai/sasaran*100)):0;
+  var dt=el("input","");dt.type="date";dt.value=hari;dt.style.marginBottom="10px";dt.onchange=function(){if(dt.value){b.parentNode.remove();laporanJualan(dt.value)}};b.appendChild(dt);
+  function jadual(tajuk,baris,kanan){
+    var t=el("div","");t.style.cssText="margin-bottom:14px";
+    var hd=el("div","");hd.style.cssText="display:flex;justify-content:space-between;font-weight:600;padding:8px 0;border-bottom:1.5px solid var(--line,#ccc)";hd.appendChild(el("span","",tajuk));hd.appendChild(el("span","",kanan));t.appendChild(hd);
+    baris.forEach(function(r){var d=el("div","");d.style.cssText="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#ddd)";if(r[2])d.style.fontWeight="700";d.appendChild(el("span","",r[0]));d.appendChild(el("span","",r[1]));t.appendChild(d)});
+    b.appendChild(t);
+  }
+  jadual("Date",[[dd,rj(harian)],["Customers on "+dd,String(nPelHari)]],"Daily Sales");
+  jadual("Description",[["Sales Target",rj(sasaran)],["Sales to Date",rj(sampai)],["Customers to Date",String(nPel)],[lebih>0?"Target Exceeded By":"Sales Shortfall",rj(lebih>0?lebih:kurang),true]],"Amount");
+  var bar=el("div","");bar.style.cssText="height:10px;border-radius:6px;background:var(--line,#ddd);overflow:hidden;margin:2px 0 6px";
+  var fill=el("div","");fill.style.cssText="height:100%;width:"+pct+"%;background:var(--acc,#6b3f8f)";bar.appendChild(fill);b.appendChild(bar);
+  b.appendChild(el("div","meta",pct+"% of target · "+bil+" bookings and "+tamu+" guests this month · "+bilHari+" bookings on "+dd));
+  b.appendChild(el("div","meta","Customers = unique customers (by phone number); a customer who books more than once is counted once."));
+  b.appendChild(el("div","meta","Collected (paid) to date: "+rj(bayar)));
+  if(kurang>0&&baki>0)b.appendChild(el("div","meta","Needed per day for the remaining "+baki+" day"+(baki>1?"s":"")+": "+rj(r2(kurang/baki))));
+  b.appendChild(el("div","meta","Sales = total value of bookings by treatment date (cancelled bookings excluded). Updates automatically."));
+  var tx=["SPA SALES","Date: "+dd,"Daily Sales: "+rj(harian),"Customers on "+dd+": "+nPelHari,"","Sales Target: "+rj(sasaran),"Sales to Date: "+rj(sampai),"Customers to Date: "+nPel,(lebih>0?"Target Exceeded By: "+rj(lebih):"Sales Shortfall: "+rj(kurang))].join("\n");
+  var bt=el("div","");bt.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
+  var cp=el("button","sm","Salin laporan");cp.type="button";cp.onclick=function(){
+    var done=function(){cp.textContent="Disalin ✓"};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tx).then(done,function(){window.prompt("Salin teks ini:",tx)});else window.prompt("Salin teks ini:",tx)};
+  bt.appendChild(cp);
+  var wa=el("a","sm","Hantar WhatsApp");wa.href="https://wa.me/?text="+enc(tx);wa.target="_blank";wa.rel="noopener";wa.style.cssText="display:inline-block;text-decoration:none;color:inherit;border:1.5px solid var(--line,#ccc);border-radius:10px;padding:8px 12px;font-size:.85rem";bt.appendChild(wa);
+  b.appendChild(bt);
+  if(LV>=3){
+    var sm=el("div","");sm.style.cssText="margin-top:14px;border-top:1px solid var(--line,#ddd);padding-top:10px";
+    sm.appendChild(el("div","meta","Sasaran jualan bulanan (RM) - SYSADMIN"));
+    var si=el("input","");si.type="number";si.min="0";si.step="1";si.inputMode="decimal";si.value=String(sasaran);
+    var ss=el("button","sm","Simpan sasaran");ss.type="button";ss.style.marginTop="6px";var sg=el("div","cmsg","");
+    ss.onclick=function(){var n=parseFloat(si.value);if(!(n>0)){sg.className="cmsg bad";sg.textContent="Masukkan sasaran yang sah.";return}
+      ss.disabled=true;api("aksi=sasaran_set&kunci="+enc(KEY)+"&nilai="+enc(n)).then(function(j){
+        if(!j||!j.ok)throw new Error((j&&j.ralat)||"Gagal.");SASARAN=j.sasaran;b.parentNode.remove();laporanJualan(hari)}).catch(function(e){ss.disabled=false;sg.className="cmsg bad";sg.textContent=e.message||"Gagal."})};
+    sm.appendChild(si);sm.appendChild(ss);sm.appendChild(sg);b.appendChild(sm);
+  }
 }
 function papanTerapis(bulan){
   var b=kotak("Papan terapis");b.appendChild(el("div","meta","Memuat..."));
@@ -500,7 +556,8 @@ function card(x,today,nm){
     var acts=el("div","acts");
     var a1=el("a","","Telefon");a1.href="tel:+"+tel;
     var a2=el("a","wa","WhatsApp");
-    a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini De Melati Purnama Spa mengenai tempahan anda pada "+fmtDay(x.d)+", "+fmt12(x.st)+".");
+    var bk0=Math.max(0,r2(x.rm-x.paid));
+    a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini "+CFG.spa.nama+".\n\nPeringatan tempahan anda:\n"+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\n"+fmtDay(x.d)+", "+fmt12(x.st)+" ("+x.du+" min)\n"+(r.orang&&+r.orang>1?r.orang+" orang\n":"")+"Alamat: "+CFG.spa.alamat+(bk0>0?"\n\nBaki bayaran: "+rm(bk0):"")+"\n\nTerima kasih. Jumpa nanti!");
     a2.target="_blank";a2.rel="noopener";
     acts.appendChild(a1);acts.appendChild(a2);c.appendChild(acts);
   }
@@ -523,7 +580,7 @@ function card(x,today,nm){
     var op=el("option","",bz?o[1]+" (sibuk)":o[1]);op.value=o[0];if(bz)op.disabled=true;sel.appendChild(op);
   });
   sel.value=x.ter?(opts.filter(function(o){return o[0].toLowerCase()===low})[0]||[""])[0]:"";
-  sel.onchange=function(){sv.disabled=(sel.value.toLowerCase()===low);EDIT=true};
+  sel.onchange=function(){sv.disabled=(sel.value.toLowerCase()===low);EDIT=!sv.disabled||!pn.hidden};
   sv.onclick=function(){buat(c,"tetap",x,"&terapis="+enc(sel.value),"Menyimpan...")};
   ed.appendChild(sel);ed.appendChild(sv);c.appendChild(ed);
 
@@ -617,7 +674,7 @@ function card(x,today,nm){
     pn.appendChild(el("div","meta","Sekarang: "+fmtDay(x.d)+", "+fmt12(x.st)));
     var dt=el("input");dt.type="date";if(LV<3)dt.min=todayIso();dt.value=(LV>=3||x.d>=todayIso())?x.d:todayIso();dt.className="tdt";
     var tm=el("select","ttm");
-    for(var h=CFG.buka;h<CFG.tutup;h++){var o=el("option","",fmt12(h*60));o.value=pad(h)+":00";tm.appendChild(o)}
+    for(var h=CFG.buka;h<CFG.tutup;h++){var o=el("option","",fmt12(h*60)+(h*60+x.du>CFG.tutup*60?" (tamat lewat)":""));o.value=pad(h)+":00";tm.appendChild(o)}
     var hs=pad(Math.floor(x.st/60))+":00";tm.value=hs;if(tm.value!==hs)tm.selectedIndex=0;
     var w=row2();field(w,"Tarikh baharu",dt);field(w,"Masa baharu",tm);pn.appendChild(w);
     var pv=el("div","preview");pn.appendChild(pv);
@@ -788,8 +845,14 @@ function card(x,today,nm){
   cf.appendChild(el("div","","Batalkan tempahan "+(r.nama||"ini")+"? Slot akan dibuka semula dan rekod dipindahkan ke sheet Dibatalkan."+(x.paid>0?" Bayaran "+rm(x.paid)+" telah direkod; pulangan wang perlu dibuat sendiri.":"")));
   crow.appendChild(yes);crow.appendChild(no);cf.appendChild(crow);
   cb.onclick=function(){cf.hidden=false;cb.hidden=true;EDIT=true};
-  no.onclick=function(){cf.hidden=true;cb.hidden=false};
-  yes.onclick=function(){buat(c,"batal",x,"","Membatalkan...")};
+  no.onclick=function(){cf.hidden=true;cb.hidden=false;EDIT=!pn.hidden};
+  yes.onclick=function(){buat(c,"batal",x,"","Membatalkan...",function(j){
+    var l=j&&j.laras;if(!l)return;var t=[];
+    if(l.komisen)t.push(l.komisen+" rekod komisen dibuang");
+    if(l.ganjaran)t.push("ganjaran rujukan "+rm(l.ganjaran)+" ditarik balik");
+    if(l.pulang)t.push("ganjaran "+rm(l.pulang)+" dipulangkan kepada member");
+    if(t.length)$("stat").textContent="Tempahan dibatalkan: "+t.join(", ")+". "+$("stat").textContent.replace(/^Tempahan dibatalkan\. /,"");
+  })};
   c.appendChild(cb);c.appendChild(cf);
   c.appendChild(el("div","cmsg",""));
   return c;
@@ -797,6 +860,9 @@ function card(x,today,nm){
 
 function render(){
   var list=filtered(),t=todayIso(),nm=nowMin();
+  var sj=$("sejarah");sj.textContent="";
+  if(!SEMUA){sj.appendChild(el("span","","Memaparkan tempahan sejak "+fmtDay(dariTarikh())+". "));var lb=el("button","sm","Muat sejarah lama");lb.type="button";lb.onclick=function(){SEMUA=true;load()};sj.appendChild(lb)}
+  else sj.textContent="Memaparkan semua sejarah tempahan.";
   var orang=0,none=0,jum=0,byr=0;
   list.forEach(function(x){orang+=parseInt(x.r.orang,10)||1;if(!x.ter)none++;jum+=x.rm;byr+=x.paid});
   var sum=$("sum");sum.textContent="";
@@ -825,14 +891,14 @@ function keluar(){store(null);showLogin("")}
 
 function load(){
   $("stat").textContent="Memuat...";
-  return fetch(CFG.url+"?aksi=senarai&kunci="+encodeURIComponent(KEY)+"&x="+Date.now())
+  return fetch(CFG.url+"?aksi=senarai&kunci="+encodeURIComponent(KEY)+(SEMUA?"":"&dari="+dariTarikh())+"&x="+Date.now())
     .then(function(r){return r.json()})
     .then(function(j){
       if(Array.isArray(j))throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
       if(!j||!j.ok)throw {auth:true,msg:(j&&j.ralat)||"Tidak dapat masuk."};
       if(EDIT&&!$("app").hidden)return;   // staf sedang mengisi panel: jangan lukis semula
       if(!j.peranan)throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
-      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;
+      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;$("lj").hidden=LV<2;SASARAN=+j.sasaran>0?+j.sasaran:15000;
       DATA=j.data.map(norm).sort(sortFn);
       $("login").hidden=true;$("app").hidden=false;
       buildTher();render();
@@ -858,6 +924,7 @@ $("muat").onclick=function(){EDIT=false;load()};
 $("keluar").onclick=keluar;
 $("kms").onclick=function(){komisenSaya()};
 $("ptr").onclick=function(){papanTerapis()};
+$("lj").onclick=function(){laporanJualan()};
 $("klap").onclick=function(){laporanKomisen()};
 $("chips").onclick=function(e){
   var v=e.target&&e.target.dataset&&e.target.dataset.v;if(!v)return;
@@ -895,6 +962,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 33 · 10 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 37 · 11 Dis 2026</div>
 </body>
 </html>
