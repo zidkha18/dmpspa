@@ -139,6 +139,7 @@ button{font:inherit;cursor:pointer}
       <button class="sm" id="ptr" type="button">Papan terapis</button>
       <button class="sm" id="kms" type="button">Komisen saya</button>
       <button class="sm" id="klap" type="button" hidden>Laporan komisen</button>
+      <button class="sm" id="skal" type="button" hidden>Segerak kalendar</button>
     </div>
   </div>
 
@@ -898,7 +899,7 @@ function load(){
       if(!j||!j.ok)throw {auth:true,msg:(j&&j.ralat)||"Tidak dapat masuk."};
       if(EDIT&&!$("app").hidden)return;   // staf sedang mengisi panel: jangan lukis semula
       if(!j.peranan)throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
-      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;$("lj").hidden=LV<2;SASARAN=+j.sasaran>0?+j.sasaran:15000;
+      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;$("skal").hidden=LV<3;$("lj").hidden=LV<2;SASARAN=+j.sasaran>0?+j.sasaran:15000;
       DATA=j.data.map(norm).sort(sortFn);
       $("login").hidden=true;$("app").hidden=false;
       buildTher();render();
@@ -926,6 +927,15 @@ $("kms").onclick=function(){komisenSaya()};
 $("ptr").onclick=function(){papanTerapis()};
 $("lj").onclick=function(){laporanJualan()};
 $("klap").onclick=function(){laporanKomisen()};
+$("skal").onclick=function(){
+  if(!confirm("Cipta acara kalendar yang tertinggal untuk tempahan 30 hari lepas dan akan datang?"))return;
+  var b=$("skal");b.disabled=true;b.textContent="Menyegerak...";
+  api("aksi=segerak_kalendar&kunci="+enc(KEY)).then(function(j){
+    b.disabled=false;b.textContent="Segerak kalendar";
+    if(!j.ok){alert(j.ralat||"Gagal.");return}
+    alert("Acara baharu: "+j.baru+"\nSudah ada: "+j.sedia+"\nGagal: "+j.gagal+(j.ralat?"\nSebab: "+j.ralat:""));
+  }).catch(function(){b.disabled=false;b.textContent="Segerak kalendar";alert("Tiada sambungan.")});
+};
 $("chips").onclick=function(e){
   var v=e.target&&e.target.dataset&&e.target.dataset.v;if(!v)return;
   VIEW=v;
@@ -962,6 +972,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 37 · 11 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 38 · 11 Dis 2026</div>
 </body>
 </html>
