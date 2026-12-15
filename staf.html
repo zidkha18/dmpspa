@@ -293,7 +293,7 @@ function sibuk(x){
   DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={batal_laras:"",setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
+var OKMSG={batal_laras:"",setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",batalbayar:"Bayaran dibatalkan. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -738,6 +738,45 @@ function card(x,today,nm){
       buat(c,"naik",x,"&rawatan="+enc(CFG.pakej[+pj.value].n)+"&tambah="+enc(tm.join(", "))+"&jumlah="+enc(nj.toFixed(2))+"&tempoh="+enc(nt),"Menyimpan...");
     });
   });
+  if(LV>=3&&x.paid>0){
+    tool("Batal bayaran","batalbayar",function(){
+      pn.appendChild(el("div","ph","Batal bayaran yang salah (SYSADMIN)"));
+      pn.appendChild(el("div","meta","Jumlah "+rm(x.rm)+" · Dibayar "+rm(x.paid)+" · Status "+(r.sb||"-")));
+      var ld=el("div","meta","Memuat senarai bayaran...");pn.appendChild(ld);
+      api("aksi=bayaran_senarai&kunci="+enc(KEY)+"&no="+enc(r.no)+"&cap="+enc(r.cap)+"&nama="+enc(r.nama)+"&tel="+enc(r.tel)+"&tarikh="+enc(r.tarikh)+"&masa="+enc(r.masa)).then(function(j){
+        if(!j||!j.ok){if(j&&j.auth){store(null);showLogin(j.ralat);return}throw new Error((j&&j.ralat)||"Gagal.")}
+        ld.remove();
+        if(!j.data.length){pn.appendChild(el("div","meta","Tiada rekod bayaran dijumpai dalam sheet Bayaran untuk pelanggan ini."));var d0=el("div","pr"),k0=el("button","sm","Tutup");k0.type="button";k0.onclick=close;d0.appendChild(k0);pn.appendChild(d0);return}
+        pn.appendChild(el("label","","Pilih bayaran yang salah"));
+        var pilih=null,rads=[];
+        j.data.forEach(function(b){
+          var row=el("label","chkrow"),rd=el("input");rd.type="radio";rd.name="bb"+r.no;
+          var t=b.resit+" · "+rm(b.amaun)+" · "+b.kaedah+" · "+b.tarikh+(b.oleh?" · oleh "+b.oleh:"");
+          if(!b.sama)t+=" · untuk tempahan "+b.tr+" "+b.masa+" ("+b.rawatan+")";
+          if(b.batal){t+=" · DIBATALKAN";rd.disabled=true;row.style.opacity=".5"}
+          rd.onchange=function(){pilih=b;msg("",false)};
+          row.appendChild(rd);row.appendChild(el("span","",t));pn.appendChild(row);rads.push(rd);
+        });
+        var aktif=j.data.filter(function(b){return !b.batal});
+        if(aktif.length===1&&aktif[0].sama){pilih=aktif[0];rads[j.data.indexOf(aktif[0])].checked=true}
+        var sb=el("input");sb.maxLength=120;sb.placeholder="Contoh: tersilap amaun / tersilap pelanggan";
+        field(pn,"Sebab (pilihan)",sb);
+        pn.appendChild(el("div","meta","Rekod dalam sheet Bayaran tidak dipadam, cuma ditanda DIBATALKAN. Jika status jatuh daripada Lunas, komisen yang belum dibayar dan ganjaran rujukan ditarik balik secara automatik."));
+        btns("Batalkan bayaran",function(){
+          if(!pilih){msg("Pilih bayaran yang hendak dibatalkan.",true);return}
+          if(pilih.amaun>x.paid+0.005){msg("Amaun "+rm(pilih.amaun)+" lebih daripada jumlah dibayar tempahan ini ("+rm(x.paid)+"). Bayaran ini mungkin untuk tempahan lain.",true);return}
+          if(!confirm("Batalkan bayaran "+pilih.resit+" ("+rm(pilih.amaun)+")?\nDibayar akan jadi "+rm(r2(x.paid-pilih.amaun))+"."))return;
+          buat(c,"batalbayar",x,"&baris="+enc(pilih.baris)+"&resit="+enc(pilih.resit)+"&sebab="+enc(sb.value.trim()),"Membatalkan bayaran...",function(k){
+            var l=k&&k.laras||{},t=[];
+            if(l.komisen)t.push(l.komisen+" rekod komisen belum dibayar dibuang");
+            if(l.ganjaran)t.push("ganjaran rujukan "+rm(l.ganjaran)+" ditarik balik");
+            if(l.komisenDibayar)t.push("PERHATIAN: "+l.komisenDibayar+" komisen sudah dibayar kepada staf/terapis, perlu ditolak sendiri");
+            $("stat").textContent="Bayaran "+pilih.resit+" dibatalkan"+(t.length?": "+t.join(", "):"")+". "+$("stat").textContent.replace(/^Bayaran dibatalkan\. /,"");
+          });
+        });
+      }).catch(function(e){ld.textContent=(e&&e.message)||"Gagal menyambung. Cuba lagi.";ld.className="cmsg bad"});
+    });
+  }
   if(LV>=3){
     tool("Diskaun","diskaun",function(){
       var asal=r2(x.rm+x.disc);
@@ -972,6 +1011,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 39 · 11 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 42 · 15 Dis 2026</div>
 </body>
 </html>
