@@ -71,6 +71,7 @@ button.full,.btn.full{width:100%;margin-top:14px}
   <h2>Kod rujukan anda</h2>
   <div class="kod" id="kod"></div>
   <p class="note" id="cara"></p>
+  <p class="note" id="cara2"></p>
   <a class="btn pri full" id="kongsi" target="_blank" rel="noopener">Kongsi kepada rakan (WhatsApp)</a>
   <a class="btn full" id="tebus" target="_blank" rel="noopener">Tebus ganjaran</a>
   <p class="note">Ganjaran ditebus sebagai diskaun pada tempahan anda sendiri atau tempahan rakan anda. Nyatakan nama rakan dalam mesej WhatsApp. Pihak spa akan mengesahkannya.</p>
@@ -153,14 +154,15 @@ function papar(j){
   $("login").hidden=true;$("dash").hidden=false;
   $("hai").textContent="Salam, "+j.nama;
   $("baki").textContent=rm(j.baki);$("kod").textContent=j.kod;
-  $("cara").textContent="Beri kod ini kepada rakan. Bila rakan yang belum menjadi member menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
+  $("cara2").textContent="Ganjaran lawatan berulang: setiap tempahan anda sendiri mulai lawatan ke-2 memberi anda "+(j.pctUlang||5)+"% daripada jumlah tempahan itu, selepas tempahan dibayar penuh.";
+  $("cara").textContent="Ganjaran rujukan: beri kod ini kepada rakan. Bila rakan yang belum menjadi member menempah dan memasukkan kod anda, anda dapat "+j.pct+"% daripada jumlah setiap tempahan mereka, selepas tempahan itu dibayar penuh.";
   var idx=new URL("index.html?kod="+enc(j.kod),location.href).href;
   $("kongsi").href="https://wa.me/?text="+enc("Jom tempah urutan di "+CFG.nama+"! Guna pautan ini, kod rakan saya ("+j.kod+") akan diisi secara automatik: "+idx);
   $("tebus").href="https://wa.me/"+CFG.wa+"?text="+enc("Salam, saya "+j.nama+". Saya ingin tebus ganjaran RM___ (baki "+rm(j.baki)+") untuk tempahan: (nama & tarikh tempahan saya / rakan). Kod saya: "+j.kod);
   $("tebus").hidden=!(j.baki>0);
   var g=$("gl");g.textContent="";
-  if(!j.ganjaran.length)g.appendChild(el("p","note","Belum ada ganjaran. Kongsi kod anda kepada rakan."));
-  j.ganjaran.forEach(function(x){var t=x.jenis==="Kredit";baris(g,t?(/Pulangan/.test(x.butir)?"Ganjaran dipulangkan":"Ganjaran diterima"):(x.jenis==="Tebus"?"Ganjaran ditebus":"Pelarasan"),x.butir+" · "+x.tarikh,(t?"+":"−")+rm(x.amaun),t?"pos":"neg")});
+  if(!j.ganjaran.length)g.appendChild(el("p","note","Belum ada ganjaran. Kongsi kod anda kepada rakan, atau tempah lagi untuk dapat ganjaran lawatan berulang."));
+  j.ganjaran.forEach(function(x){var t=x.jenis==="Kredit";baris(g,t?(/Pulangan/.test(x.butir)?"Ganjaran dipulangkan":/^Lawatan ke-/.test(x.butir)?"Ganjaran lawatan berulang":"Ganjaran rujukan"):(x.jenis==="Tebus"?"Ganjaran ditebus":"Pelarasan"),x.butir+" · "+x.tarikh,(t?"+":"−")+rm(x.amaun),t?"pos":"neg")});
   var s=$("sl");s.textContent="";
   if(!j.sejarah.length)s.appendChild(el("p","note","Tiada tempahan."));
   j.sejarah.forEach(function(x){
@@ -191,6 +193,6 @@ function papar(j){
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 40 · 11 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 44 · 16 Dis 2026</div>
 </body>
 </html>

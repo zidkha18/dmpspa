@@ -140,6 +140,7 @@ button{font:inherit;cursor:pointer}
       <button class="sm" id="kms" type="button">Komisen saya</button>
       <button class="sm" id="klap" type="button" hidden>Laporan komisen</button>
       <button class="sm" id="skal" type="button" hidden>Segerak kalendar</button>
+      <button class="sm" id="ujn" type="button" hidden>Ganjaran berulang</button>
     </div>
   </div>
 
@@ -770,6 +771,7 @@ function card(x,today,nm){
             var l=k&&k.laras||{},t=[];
             if(l.komisen)t.push(l.komisen+" rekod komisen belum dibayar dibuang");
             if(l.ganjaran)t.push("ganjaran rujukan "+rm(l.ganjaran)+" ditarik balik");
+            if(l.ulang)t.push("ganjaran lawatan berulang "+rm(l.ulang)+" ditarik balik");
             if(l.komisenDibayar)t.push("PERHATIAN: "+l.komisenDibayar+" komisen sudah dibayar kepada staf/terapis, perlu ditolak sendiri");
             $("stat").textContent="Bayaran "+pilih.resit+" dibatalkan"+(t.length?": "+t.join(", "):"")+". "+$("stat").textContent.replace(/^Bayaran dibatalkan\. /,"");
           });
@@ -891,6 +893,7 @@ function card(x,today,nm){
     if(l.komisen)t.push(l.komisen+" rekod komisen dibuang");
     if(l.ganjaran)t.push("ganjaran rujukan "+rm(l.ganjaran)+" ditarik balik");
     if(l.pulang)t.push("ganjaran "+rm(l.pulang)+" dipulangkan kepada member");
+    if(l.ulang)t.push("ganjaran lawatan berulang "+rm(l.ulang)+" ditarik balik");
     if(t.length)$("stat").textContent="Tempahan dibatalkan: "+t.join(", ")+". "+$("stat").textContent.replace(/^Tempahan dibatalkan\. /,"");
   })};
   c.appendChild(cb);c.appendChild(cf);
@@ -938,7 +941,7 @@ function load(){
       if(!j||!j.ok)throw {auth:true,msg:(j&&j.ralat)||"Tidak dapat masuk."};
       if(EDIT&&!$("app").hidden)return;   // staf sedang mengisi panel: jangan lukis semula
       if(!j.peranan)throw {auth:true,msg:"Skrip Google belum dikemas kini. Ikut langkah Apps Script dan buat New version."};
-      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;$("skal").hidden=LV<3;$("lj").hidden=LV<2;SASARAN=+j.sasaran>0?+j.sasaran:15000;
+      ROLE=j.peranan;LV={SYSADMIN:3,ADMIN:2,STAFF:1}[ROLE]||0;$("klap").hidden=LV<3;$("skal").hidden=LV<3;$("ujn").hidden=LV<3;$("lj").hidden=LV<2;SASARAN=+j.sasaran>0?+j.sasaran:15000;
       DATA=j.data.map(norm).sort(sortFn);
       $("login").hidden=true;$("app").hidden=false;
       buildTher();render();
@@ -966,6 +969,15 @@ $("kms").onclick=function(){komisenSaya()};
 $("ptr").onclick=function(){papanTerapis()};
 $("lj").onclick=function(){laporanJualan()};
 $("klap").onclick=function(){laporanKomisen()};
+$("ujn").onclick=function(){
+  if(!confirm("Beri ganjaran lawatan berulang "+"5% bagi tempahan bertarikh 1/12/26 hingga hari ini?\n\nLawatan pertama setiap pelanggan (ikut no. telefon) tiada ganjaran; lawatan ke-2 dan seterusnya dapat 5%. Tempahan yang sudah lepas tetapi bayarannya belum direkod dalam app turut dikira (ditanda dalam sheet Ganjaran). Selamat ditekan berulang kali."))return;
+  var b=$("ujn");b.disabled=true;b.textContent="Mengira...";
+  api("aksi=ulang_jana&kunci="+enc(KEY)).then(function(j){
+    b.disabled=false;b.textContent="Ganjaran berulang";
+    if(!j.ok){alert(j.ralat||"Gagal.");return}
+    alert(j.tambah?("Ganjaran baharu: "+j.tambah+" tempahan, "+j.pelanggan+" pelanggan, jumlah "+rm(j.jumlah)+"."+(j.belum?"\n"+j.belum+" daripadanya bayaran belum direkod dalam app (sila semak sheet Ganjaran).":"")):"Tiada ganjaran baharu. Semua sudah dikira.");
+  }).catch(function(){b.disabled=false;b.textContent="Ganjaran berulang";alert("Tiada sambungan.")});
+};
 $("skal").onclick=function(){
   if(!confirm("Cipta acara kalendar yang tertinggal untuk tempahan 30 hari lepas dan akan datang?"))return;
   var b=$("skal");b.disabled=true;b.textContent="Menyegerak...";
@@ -1011,6 +1023,6 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 42 · 15 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 44 · 16 Dis 2026</div>
 </body>
 </html>
