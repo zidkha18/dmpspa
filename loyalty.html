@@ -193,6 +193,53 @@ function papar(j){
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 44 · 16 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 47 · 26 Dis 2026</div>
+<script>
+/* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
+(function(){
+  try{
+    var ve=document.getElementById("ver"),m=String(ve&&ve.textContent||"").match(/(\d+)/),kini=m?+m[1]:0;
+    if(!kini||location.protocol.indexOf("http")!==0)return;
+    var kotor=false,bar=null;
+    document.addEventListener("input",function(){kotor=true},true);
+    document.addEventListener("change",function(){kotor=true},true);
+    function sibuk(){
+      if(kotor)return true;
+      var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+      var ps=document.querySelectorAll(".panel");for(var i=0;i<ps.length;i++)if(!ps[i].hidden&&ps[i].offsetParent!==null)return true;
+      var ds=document.querySelectorAll("body > div");for(var j=0;j<ds.length;j++){var s=ds[j].style;if(s&&s.position==="fixed"&&ds[j]!==bar)return true}
+      return false;
+    }
+    function keUrl(n){var u=new URL(location.href);u.searchParams.set("v",String(n));return u.toString()}
+    function tunjuk(n){
+      if(bar)return;
+      bar=document.createElement("div");
+      bar.setAttribute("style","position:fixed;left:10px;right:10px;bottom:12px;z-index:99;background:#6b3f8f;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(0,0,0,.25);font:inherit;font-size:.9rem");
+      var t=document.createElement("span");t.textContent="Versi baharu (Versi "+n+") tersedia.";
+      var b=document.createElement("button");b.type="button";b.textContent="Kemas kini";
+      b.setAttribute("style","border:0;border-radius:99px;padding:8px 14px;background:#fff;color:#6b3f8f;font:inherit;font-weight:700;cursor:pointer");
+      b.onclick=function(){location.replace(keUrl(n))};
+      bar.appendChild(t);bar.appendChild(b);document.body.appendChild(bar);
+    }
+    var sedang=false;
+    function semak(){
+      if(sedang||!navigator.onLine)return;sedang=true;
+      fetch(location.pathname+"?cekversi="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(h){
+        sedang=false;
+        var x=String(h).match(/id="ver"[^>]*>Versi (\d+)/),baru=x?+x[1]:0;
+        if(baru<=kini)return;
+        try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(function(g){g&&g.update()}).catch(function(){})}catch(e){}
+        var kunci="dmp_auto_"+location.pathname+"_"+baru,dah=0;
+        try{dah=+sessionStorage.getItem(kunci)||0}catch(e){}
+        if(!sibuk()&&Date.now()-dah>15*60000){try{sessionStorage.setItem(kunci,String(Date.now()))}catch(e){}location.replace(keUrl(baru));return}
+        tunjuk(baru);
+      }).catch(function(){sedang=false});
+    }
+    setTimeout(semak,3000);
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")semak()});
+    setInterval(semak,20*60000);
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

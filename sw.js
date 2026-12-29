@@ -1,6 +1,6 @@
 // Service worker DMP Spa. Halaman sentiasa diambil dari internet dahulu (supaya kemas kini cepat sampai);
 // salinan simpanan hanya digunakan bila tiada talian. Permintaan ke Google (tempahan/staf) TIDAK disentuh.
-var V = "dmp-v5";
+var V = "dmp-v6";
 var SHELL = ["./", "./index.html", "./staf.html", "./loyalty.html", "./manifest.webmanifest", "./staf.webmanifest", "./ahli.webmanifest",
              "./ikon/icon-192.png", "./ikon/staf-icon-192.png", "./ikon/ahli-icon-192.png", "./ikon/logo.png"];
 
@@ -23,6 +23,7 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;   // biarkan Google Script, WhatsApp dll.
+  if (url.searchParams.has("cekversi")) return;                              // semakan versi: terus ke internet, tidak disimpan
   var isPage = req.mode === "navigate" || /\.(html)$/.test(url.pathname) || url.pathname.slice(-1) === "/";
   if (isPage) {
     e.respondWith(
