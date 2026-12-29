@@ -470,7 +470,8 @@ function laporanKomisen(bulan,julat){
     var msg=el("div","cmsg","");
     j.staf.concat(j.terapis||[]).forEach(function(st){
       var r=el("div","");r.style.cssText="border-top:1px solid var(--line,#ddd);padding:10px 0";
-      r.appendChild(el("b","",st.kod+(st.t?" (terapis)":"")+" · "+rm(st.komisen)));
+      r.appendChild(el("b","",st.kod+(st.t?" (terapis)":"")+(st.tamat?" (berhenti "+tkl(st.tamat)+")":"")+" · "+rm(st.komisen)));
+      if(st.tamat)r.appendChild(el("div","meta","Komisen hanya dikira bagi tempahan bertarikh rawatan hingga "+tkl(st.tamat)+"."));
       r.appendChild(el("div","meta",st.bil+" tempahan · jumlah jualan "+rm(st.jumlah)+" · belum dibayar "+rm(st.belum)+" · dibayar "+rm(st.dibayar)));
       var bt=el("div","");bt.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
       var ln=j.baris.filter(function(y){return y.kod===st.kod});
@@ -496,7 +497,7 @@ function laporanKomisen(bulan,julat){
     });
     var jn=el("button","sm","Masukkan komisen sejak 1/12/26");jn.type="button";jn.style.marginTop="10px";
     jn.onclick=function(){if(!confirm("Masukkan semua komisen tempahan berkod staf bermula 1/12/26 hingga hari ini? Tempahan yang bayarannya belum direkod dalam app turut dimasukkan (ditanda amaran). Selamat diulang."))return;jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
-      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
+      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+(k.tamat?"; komisen staf yang sudah berhenti dibuang: "+k.tamat:"")+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
 }
@@ -1138,7 +1139,7 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 48 · 29 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 49 · 29 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){
