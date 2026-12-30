@@ -1,0 +1,1402 @@
+// Kod log masuk: "kod":["PERANAN",aras]. Aras 3 = SYSADMIN (semua, termasuk tempahan lepas), 2 = ADMIN (hari ini & akan datang), 1 = STAFF (lihat sahaja).
+// Nama peranan muncul pada resit sebagai "Diterima oleh".
+var PIN_STAF={"zidkha18":["SYSADMIN",3],"26admin":["ADMIN",2],"staff2026":["STAFF",1]};
+var TERAPIS=["Melati","Marigold","Miltonia","Magnolia"];
+var ZON="Asia/Kuala_Lumpur";
+var KAPASITI=4;
+var NK=21; // bilangan lajur data asas (A-U)
+var NMAX=25; // termasuk diskaun V-W, Kod Rakan X dan Ditangguh Y
+var KOMISEN_PCT=2.5; // % komisen staf daripada jumlah tempahan (bila Lunas) yang ada kod staf
+var KOD_STAF=["WRZ","NAZ","NHA","NEM","SNA","NAA","RSD","PAE"]; // SAMAKAN dengan senarai kodStaf dalam index.html & staf.html
+// Staf khas: TIDAK dapat komisen kod; sebaliknya dapat % daripada SEMUA jualan Lunas (jumlah akhir selepas diskaun).
+var KOMISEN_KHAS={"NHA":2,"SNA":2};
+var KOMISEN_TAMAT={"SNA":"2026-12-11"}; // staf/terapis yang berhenti: komisen hanya bagi tempahan bertarikh rawatan hingga tarikh ini
+var TERAPIS_PCT=5; // % komisen terapis daripada jumlah akhir setiap tempahan Lunas yang ditugaskan kepadanya
+var KOMISEN_MULA="2026-12-01"; // komisen dikira bermula tarikh rawatan ini
+var GANJARAN_PCT=2.5; // % ganjaran kepada pemilik kod rakan, daripada jumlah setiap tempahan kawan (bila Lunas)
+var ULANG_PCT=5;      // % ganjaran lawatan berulang: tempahan ke-2 dan seterusnya (ikut no. telefon), bila Lunas
+var ULANG_MULA="2026-12-01"; // ganjaran lawatan berulang bagi tempahan bertarikh rawatan mulai tarikh ini
+var PAKEJ=["Pakej Sri Melati","Pakej Sri Purnama","Pakej Ratu Kenanga","Urutan 45 Minit","Urutan 60 Minit","Urutan 90 Minit","Urutan 120 Minit"];
+var TAMBAH=["Scrub Kaki","Scrub Full Body","Lulur Herba","Mandi Bunga","Urutan Kepala (Migrain)"];
+// Harga sebenar (SAMAKAN dengan SVCS & ADDS dalam index.html). Skrip mengira semula jumlah setiap tempahan baharu.
+// [harga, harga mulai TUKAR_HARGA (0 = sama), tempoh minit]
+var HARGA_PAKEJ={"Pakej Sri Melati":[188,198,90],"Pakej Sri Purnama":[228,248,120],"Pakej Ratu Kenanga":[288,318,140],
+  "Urutan 45 Minit":[58,0,45],"Urutan 60 Minit":[68,0,60],"Urutan 90 Minit":[98,0,90],"Urutan 120 Minit":[128,0,120]};
+var HARGA_TAMBAH={"Scrub Kaki":[20,15],"Scrub Full Body":[35,20],"Lulur Herba":[40,30],"Mandi Bunga":[25,15],"Urutan Kepala (Migrain)":[20,15]}; // [harga, minit]
+var TUKAR_HARGA="2027-01-01";
+var RUJUKAN=["Facebook","Instagram","TikTok","Website","WhatsApp Status","Flyer","Staff","Rakan / Member"];
+var KAEDAH=["Tunai","Pindahan Bank / DuitNow","Kad","E-Wallet"];
+var OLEH="";
+var ARAS=0;
+
+function iso(s){
+  s=String(s);
+  var m=s.match(/(\d{4}-\d{2}-\d{2})/);
+  if(m)return m[1];
+  m=s.match(/(\d{2})\/(\d{2})\/(\d{2})/);
+  if(m)return "20"+m[3]+"-"+m[2]+"-"+m[1];
+  return "";
+}
+function to24(s){
+  s=String(s);
+  var m=s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if(!m)return s;
+  var h=parseInt(m[1],10);
+  if(m[3]){var p=m[3].toUpperCase();if(p==="PM"&&h<12)h+=12;if(p==="AM"&&h===12)h=0;}
+  return (h<10?"0":"")+h+":"+m[2];
+}
+function to12(s){
+  var t=to24(s).split(":"),h=parseInt(t[0],10),ap=h>=12?"PM":"AM";
+  h=h%12||12;
+  return (h<10?"0":"")+h+":"+t[1]+" "+ap;
+}
+function tx(v,n){return String(v==null?"":v).slice(0,n||300);}
+function jsonOut(o){
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+function nombor(v){return parseFloat(String(v==null?"":v).replace(/[^0-9.]/g,""))||0;}
+function angka(v){
+  var t=String(v==null?"":v).trim();
+  return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN;
+}
+function mins(s){var t=to24(s).split(":");return parseInt(t[0],10)*60+parseInt(t[1],10);}
+function ce(r,i){return r[i]==null?"":r[i];}
+function bulat(n){return Math.round(n*100)/100;}
+function hariTarikh(tk){
+  var t=tk.split("-");
+  var h=["Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu"][new Date(tk+"T00:00:00").getDay()];
+  return t[2]+"/"+t[1]+"/"+t[0].slice(2)+" "+h;
+}
+function utama(){
+  var sh=SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  if(sh.getMaxColumns()<NMAX)sh.insertColumnsAfter(sh.getMaxColumns(),NMAX-sh.getMaxColumns());
+  return sh;
+}
+function pastikanKepala(sh){
+  if(String(sh.getRange(1,15).getDisplayValues()[0][0]||"")!=="")return;
+  var h=sh.getRange(1,15,1,7);h.setNumberFormat("@");
+  h.setValues([["Dibayar (RM)","Status Bayaran","No Resit","Kaedah Bayaran","Bayaran Terakhir (RM)","Tarikh Bayar","Diterima Oleh"]]);
+}
+function statusBayar(dibayar,jumlah){
+  if(!(dibayar>0))return "Belum Bayar";
+  return dibayar+0.005>=jumlah?"Lunas":"Deposit";
+}
+function noResit(){
+  var pr=PropertiesService.getScriptProperties();
+  var d=Utilities.formatDate(new Date(),ZON,"yyMMdd"), k="resit_"+d;
+  var n=parseInt(pr.getProperty(k)||"0",10)+1;
+  pr.setProperty(k,String(n));
+  return "DMP-"+d+"-"+(n<10?"00":(n<100?"0":""))+n;
+}
+function susun(sh){
+  var n=sh.getLastRow()-1;
+  if(n<2)return;
+  var r=sh.getRange(2,1,n,sh.getLastColumn());
+  var v=r.getValues(), dv=r.getDisplayValues();
+  for(var i=0;i<v.length;i++){
+    [0,2,5,6,15,16,17,19,20,22,23].forEach(function(c){if(c<v[i].length)v[i][c]=dv[i][c];});
+  }
+  v.sort(function(a,b){
+    var ka=iso(a[5])+" "+to24(a[6]), kb=iso(b[5])+" "+to24(b[6]);
+    return ka<kb?-1:(ka>kb?1:0);
+  });
+  r.setValues(v);
+}
+
+/* ---------- Kalendar ---------- */
+function kalendar(){
+  var nama="Tempahan DMP Spa";
+  var c=CalendarApp.getCalendarsByName(nama)[0];
+  if(!c){c=CalendarApp.createCalendar(nama);c.setTimeZone(ZON);}
+  return c;
+}
+function authorize(){kalendar();}
+function cariAcara(r){
+  try{
+    var mula=Utilities.parseDate(iso(r.tarikh)+" "+to24(r.masa),ZON,"yyyy-MM-dd HH:mm");
+    var pre=r.nama+" - "+r.rawatan;
+    return kalendar().getEvents(mula,new Date(mula.getTime()+60000)).filter(function(e){
+      return e.getTitle().indexOf(pre)===0&&e.getStartTime().getTime()===mula.getTime();
+    });
+  }catch(x){return [];}
+}
+function kemasAcara(r,ter){
+  try{
+    cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]}).forEach(function(e){
+      e.setTitle(r[1]+" - "+r[3]+(ter?" ("+ter+")":""));
+      e.setDescription(String(e.getDescription()).replace(/Terapis: .*/,"Terapis: "+(ter||"Belum ditetapkan")));
+    });
+  }catch(x){}
+}
+function ciptaAcara(r){
+  var mula=Utilities.parseDate(iso(r[5])+" "+to24(r[6]),ZON,"yyyy-MM-dd HH:mm");
+  var tamat=new Date(mula.getTime()+(nombor(r[11])||60)*60000), ter=String(r[8]||"");
+  kalendar().createEvent(r[1]+" - "+r[3]+(ter?" ("+ter+")":""),mula,tamat,
+    {description:"Telefon: "+r[2]+"\nTambahan: "+(r[4]||"-")+"\nOrang: "+(r[7]||1)+"\nTerapis: "+(ter||"Belum ditetapkan")+"\nRujukan: "+(r[12]||"-")+(r[13]?" ("+r[13]+")":"")+"\nCatatan: "+(r[9]||"-")+"\nJumlah: RM"+nombor(r[10])});
+}
+function padamAcara(r){
+  try{
+    cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]}).forEach(function(e){e.deleteEvent();});
+  }catch(x){}
+}
+
+/* ---------- Tempahan baharu dari app pelanggan ---------- */
+function doPost(e){
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var d=JSON.parse(e.postData.contents);
+    var h=simpanTempahan(utama(),d);
+    if(!h.ok)return ContentService.createTextOutput("ralat");
+  }finally{lock.releaseLock();}
+  return ContentService.createTextOutput("ok");
+}
+// Simpan satu tempahan baharu (dipanggil dalam kunci). Pulangan: {ok, dup, cap, nama, jumlah, tempoh} atau {ok:false}
+function simpanTempahan(sh,d){
+    var tk=tx(d.tarikh,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(tk)||!/^\d{1,2}:\d{2}/.test(String(d.masa||"")))return {ok:false,ralat:"Tarikh atau masa tidak sah."};
+    var tarikh=hariTarikh(tk);
+    var org=Math.max(1,Math.min(20,parseInt(d.orang,10)||1));d.orang=org;
+    // Kira semula harga di pelayan supaya jumlah tidak boleh diubah dari telefon pelanggan
+    var hp=HARGA_PAKEJ[String(d.rawatan||"")], amaran="";
+    if(hp){
+      var per=(tk>=TUKAR_HARGA&&hp[1])?hp[1]:hp[0], min=hp[2], tm=String(d.tambahan||"").split(",").map(function(x){return x.trim();}).filter(Boolean);
+      for(var t=0;t<tm.length;t++){var ht=HARGA_TAMBAH[tm[t]];if(ht){per+=ht[0];min+=ht[1];}else amaran="Tambahan tidak dikenali: "+tm[t];}
+      var betul=per*org;
+      if(Math.abs((Number(d.jumlah)||0)-betul)>0.005)amaran=(amaran?amaran+"; ":"")+"Jumlah dari app RM"+tx(d.jumlah,10)+" diganti dengan harga sebenar RM"+betul;
+      d.jumlah=betul;d.tempoh=min;
+    }else amaran="Rawatan tidak dikenali, semak jumlah";
+    if(amaran)d.catatan="⚠ "+amaran+(String(d.catatan||"").trim()?" | "+d.catatan:"");
+    // Elak rekod berganda bila pelanggan menekan butang hantar lebih sekali (tempahan yang sama sepenuhnya)
+    var sama=function(a){return String(a==null?"":a).toLowerCase().replace(/\s+/g," ").trim();};
+    var ada=sh.getDataRange().getDisplayValues();
+    for(var q=1;q<ada.length;q++){
+      var x=ada[q];
+      if(sama(x[1])===sama(d.nama)&&noTel(x[2])===noTel(d.telefon)&&iso(x[5])===tk&&to24(x[6])===to24(d.masa)&&
+         sama(x[3])===sama(d.rawatan)&&sama(x[4])===sama(d.tambahan)&&String(nombor(x[7])||1)===String(org))
+        return {ok:true,dup:true};
+    }
+    var cap=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+    var ter=/^mana/i.test(tx(d.terapis))?"":tx(d.terapis,40);
+    var row=sh.getLastRow()+1;
+    var rg=sh.getRange(row,1,1,14);
+    rg.setNumberFormat("@");
+    rg.setValues([[cap,tx(d.nama,80),tx(d.telefon,30),tx(d.rawatan,80),tx(d.tambahan,120),tarikh,to12(d.masa),"",ter,tx(d.catatan,300),"","",tx(d.rujukan,100),tx(d.kodstaf,10)]]);
+    [[8,d.orang],[11,d.jumlah],[12,d.tempoh]].forEach(function(p){
+      var c=sh.getRange(row,p[0]);c.setNumberFormat("0");c.setValue(Number(p[1])||0);
+    });
+    // Kod rakan hanya sah jika punca = "Rakan / Member" dan TIADA kod staf (kod staf dan kod member tidak boleh serentak)
+    var kr=(String(d.rujukan||"")==="Rakan / Member"&&!String(d.kodstaf||"").trim())?kodRakanSah(d.kodrakan,d.telefon):"";
+    if(kr){var ck=sh.getRange(row,24);ck.setNumberFormat("@");ck.setValue(kr);}
+    susun(sh);
+    try{
+      var mula=Utilities.parseDate(tk+" "+to24(d.masa),ZON,"yyyy-MM-dd HH:mm");
+      var tamat=new Date(mula.getTime()+(parseInt(d.tempoh,10)||60)*60000);
+      kalendar().createEvent(
+        tx(d.nama,80)+" - "+tx(d.rawatan,80)+(ter?" ("+ter+")":""),
+        mula,tamat,
+        {description:"Telefon: "+tx(d.telefon,30)+"\nTambahan: "+(tx(d.tambahan,120)||"-")+"\nOrang: "+tx(d.orang,5)+"\nTerapis: "+(ter||"Belum ditetapkan")+"\nRujukan: "+tx(d.rujukan,100)+(d.kodstaf?" ("+tx(d.kodstaf,10)+")":"")+"\nCatatan: "+(tx(d.catatan,300)||"-")+"\nJumlah: RM"+tx(d.jumlah,10)}
+      );
+    }catch(x){
+      // Jangan senyap: tandakan dalam Catatan supaya staf tahu kalendar gagal
+      try{var rb=barisCap(sh,cap,tx(d.nama,80));if(rb>0){var cc=sh.getRange(rb,10);cc.setValue("⚠ Kalendar gagal ("+String(x&&x.message||x).slice(0,80)+")"+(cc.getValue()?" | "+cc.getValue():""));}}catch(y){}
+    }
+    return {ok:true,dup:false,cap:cap,nama:tx(d.nama,80),jumlah:d.jumlah,tempoh:d.tempoh};
+}
+// Cari baris tempahan selepas disusun (ikut masa tempahan dibuat + nama)
+function barisCap(sh,cap,nama){
+  var v=sh.getDataRange().getDisplayValues();
+  for(var i=v.length-1;i>=1;i--)if(v[i][0]===cap&&v[i][1]===nama)return i+1;
+  return -1;
+}
+// SYSADMIN: tambah tempahan yang tertinggal (sebarang tarikh, termasuk yang sudah lepas), dan boleh terus rekod bayaran.
+function tambahTempahan(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var induk=null;
+  if(String(p.induk||"")==="1"){
+    // Rakan yang datang bersama: salin telefon, tarikh, masa dan sumber rujukan daripada tempahan asal
+    var shI=utama(), nI=cariBaris(shI,{no:p.i_no,cap:p.i_cap,nama:p.i_nama,tel:p.i_tel,tarikh:p.i_tarikh,masa:p.i_masa});
+    if(nI<0)return jsonOut({ok:false,ralat:"Tempahan asal telah berubah. Tekan Muat semula."});
+    induk=shI.getRange(nI,1,1,NMAX).getDisplayValues()[0];
+    p.telefon=induk[2];p.tarikh=iso(induk[5]);p.masa=to24(induk[6]);p.rujukan=induk[12];p.kodstaf=induk[13];p.kodrakan=induk[23];
+  }
+  var nama=tx(p.nama,80).trim(), tel=tx(p.telefon,30).trim();
+  if(!nama)return jsonOut({ok:false,ralat:"Sila isi nama pelanggan."});
+  if(String(tel).replace(/\D/g,"").length<9)return jsonOut({ok:false,ralat:"No. telefon tidak sah."});
+  if(!HARGA_PAKEJ[String(p.rawatan||"")])return jsonOut({ok:false,ralat:"Rawatan tidak dikenali."});
+  var kodstaf="";
+  if(String(p.rujukan||"")==="Staff"&&!induk){
+    kodstaf=String(p.kodstaf||"").trim().toUpperCase();
+    if(KOD_STAF.indexOf(kodstaf)<0)return jsonOut({ok:false,ralat:"Kod staf tidak sah."});
+  }
+  var am=0,kd="";
+  if(String(p.amaun||"")!==""){
+    am=bulat(angka(p.amaun));
+    if(!(am>0)||am>100000)return jsonOut({ok:false,ralat:"Amaun bayaran tidak sah."});
+    kd=KAEDAH.filter(function(x){return x===p.kaedah;})[0];
+    if(!kd)return jsonOut({ok:false,ralat:"Kaedah bayaran tidak sah."});
+  }
+  var d={nama:nama,telefon:tel,rawatan:p.rawatan,tambahan:tx(p.tambahan,120),tarikh:p.tarikh,masa:p.masa,orang:p.orang,
+    terapis:tx(p.terapis,40),rujukan:tx(p.rujukan,100),kodstaf:kodstaf,kodrakan:p.kodrakan,jumlah:p.jumlah,
+    catatan:(induk?"Rakan bersama "+induk[1]+" (tempahan "+induk[5]+" "+induk[6]+"), ditambah oleh ":"Ditambah oleh ")+OLEH+(String(p.catatan||"").trim()?" | "+tx(p.catatan,250):"")};
+  if(induk){d.kodstaf=String(induk[13]||"");}
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), h=simpanTempahan(sh,d);
+    if(!h.ok)return jsonOut({ok:false,ralat:h.ralat||"Gagal menyimpan."});
+    if(h.dup)return jsonOut({ok:false,ralat:"Tempahan yang sama (nama, telefon, tarikh, masa dan rawatan) sudah ada."});
+    var out={ok:true,jumlah:h.jumlah,tempoh:h.tempoh,status:"Belum Bayar"};
+    if(am>0){
+      var no=barisCap(sh,h.cap,h.nama);
+      if(no>0){
+        pastikanKepala(sh);
+        var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+        if(am>nombor(r[10])+0.005){out.amaran="Tempahan disimpan, tetapi bayaran RM"+am.toFixed(2)+" melebihi jumlah RM"+nombor(r[10]).toFixed(2)+" dan TIDAK direkod. Rekod bayaran melalui butang Bayaran.";}
+        else{
+          var nr=noResit(), kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+          var b=catatBayar(ss,sh,no,r,am,nr,kd,kini);
+          out.status=b.status;out.resit=nr;
+        }
+      }
+    }
+    return jsonOut(out);
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Akses staf (dilindungi kod) ---------- */
+function lepas(r){return iso(r[5])<Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd");}
+function tolak(){return jsonOut({ok:false,ralat:"Hanya SYSADMIN boleh mengubah tempahan yang telah lepas."});}
+function semakKunci(k,min){
+  var ks=Object.keys(PIN_STAF).filter(function(x){return x&&x!=="GANTI-KOD-INI";});
+  if(!ks.length)return {ok:false,auth:true,ralat:"Kod staf belum ditetapkan dalam skrip."};
+  var pr=PropertiesService.getScriptProperties(), now=Date.now();
+  if(now<parseInt(pr.getProperty("kunciHingga")||"0",10))
+    return {ok:false,auth:true,ralat:"Terlalu banyak cubaan salah. Cuba lagi dalam 10 minit."};
+  k=String(k||"");
+  if(ks.indexOf(k)<0){
+    var f=parseInt(pr.getProperty("gagal")||"0",10)+1;
+    if(f>=5){pr.setProperty("kunciHingga",String(now+600000));pr.setProperty("gagal","0");}
+    else pr.setProperty("gagal",String(f));
+    return {ok:false,auth:true,ralat:"Kod salah."};
+  }
+  pr.setProperty("gagal","0");
+  OLEH=String(PIN_STAF[k][0]);
+  ARAS=PIN_STAF[k][1];
+  if(ARAS<(min||1))return {ok:false,ralat:(min>=3?"Akses ditolak. Hanya SYSADMIN dibenarkan.":"Akses ditolak. Peranan "+OLEH+" hanya boleh melihat.")};
+  return null;
+}
+function cariBaris(sh,p){
+  var v=sh.getDataRange().getDisplayValues();
+  function padan(r){return r[0]===p.cap&&r[1]===p.nama&&r[2]===p.tel&&r[5]===p.tarikh&&r[6]===p.masa;}
+  var no=parseInt(p.no,10);
+  if(no>=2&&no<=v.length&&padan(v[no-1]))return no;
+  for(var i=1;i<v.length;i++){if(padan(v[i]))return i+1;}
+  return -1;
+}
+function senarai(p){
+  var g=semakKunci(p.kunci,1);if(g)return jsonOut(g);
+  var rows=utama().getDataRange().getDisplayValues(), out=[], gjm={};
+  var ahliSet={};
+  if(ARAS>=3){
+    var av=lembarAhli().getDataRange().getDisplayValues();
+    for(var w=1;w<av.length;w++)ahliSet[av[w][0]]=1;
+    var gv=lembarGj().getDataRange().getDisplayValues();
+    for(var q=1;q<gv.length;q++)gjm[gv[q][1]]=bulat((gjm[gv[q][1]]||0)+(gv[q][3]==="Kredit"?1:-1)*nombor(gv[q][4]));
+  }
+  var dari=/^\d{4}-\d{2}-\d{2}$/.test(String(p.dari||""))?String(p.dari):"";
+  var tipm=petaTip();
+  for(var i=1;i<rows.length;i++){
+    var r=rows[i];
+    if(!r[1]&&!r[5])continue;
+    if(dari&&iso(r[5])&&iso(r[5])<dari&&!ce(r,24))continue; // tempahan ditangguh sentiasa dihantar
+    out.push({no:i+1,cap:r[0],nama:r[1],tel:r[2],rawatan:r[3],tambah:r[4],tarikh:r[5],masa:r[6],orang:r[7],terapis:r[8],catatan:r[9],jumlah:r[10],tempoh:r[11],rujukan:r[12],kodstaf:r[13],diskaun:ce(r,21),butir:ce(r,22),kodrakan:ce(r,23),gj:(ARAS>=3?(gjm[noTel(r[2])]||0):""),ahli:(ARAS>=3&&ahliSet[noTel(r[2])]?1:""),dibayar:ce(r,14),sb:ce(r,15),resit:ce(r,16),kaedah:ce(r,17),bterakhir:ce(r,18),tbayar:ce(r,19),oleh:ce(r,20),tangguh:ce(r,24),tip:tipm[r[1]+"|"+r[2]+"|"+r[5]]||0});
+  }
+  return jsonOut({ok:true,data:out,peranan:OLEH,sasaran:getSasaran()});
+}
+function tetapTerapis(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var nama=String(p.terapis||"").trim(), nilai="";
+  if(nama){
+    for(var i=0;i<TERAPIS.length;i++){if(TERAPIS[i].toLowerCase()===nama.toLowerCase())nilai=TERAPIS[i];}
+    if(!nilai)return jsonOut({ok:false,ralat:"Nama terapis tidak sah."});
+  }
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NK).getDisplayValues()[0];
+    if(lepas(r)&&ARAS<3)return tolak();
+    var c=sh.getRange(no,9);c.setNumberFormat("@");c.setValue(nilai);
+    kemasAcara(r,nilai);
+    if(String(r[15])==="Lunas"&&nilai){try{semulaKomisenTerapis(SpreadsheetApp.getActiveSpreadsheet(),r,nilai);}catch(x){}}
+    return jsonOut({ok:true});
+  }finally{lock.releaseLock();}
+}
+function batalTempahan(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NK).getDisplayValues()[0];
+    if(lepas(r)&&ARAS<3)return tolak();
+    pastikanKepala(sh);
+    var bt=ss.getSheetByName("Dibatalkan");
+    if(!bt)bt=ss.insertSheet("Dibatalkan",ss.getNumSheets());
+    var hr=bt.getRange(1,1,1,NK+1);hr.setNumberFormat("@");
+    hr.setValues([sh.getRange(1,1,1,NK).getDisplayValues()[0].concat(["Dibatalkan Pada"])]);
+    var br=bt.getLastRow()+1, rg=bt.getRange(br,1,1,NK+1);
+    rg.setNumberFormat("@");
+    rg.setValues([r.concat([Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a")])]);
+    sh.deleteRow(no);
+    padamAcara(r);
+    var laras={};
+    try{laras=larasBatal(r);}catch(x){}
+    return jsonOut({ok:true,laras:laras});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Bayaran & resit ---------- */
+function catatBayar(ss,sh,no,r,am,nr,kd,kini){
+  var jumlah=nombor(r[10]), baru=bulat(nombor(r[14])+am), st=statusBayar(baru,jumlah);
+  var rg=sh.getRange(no,15,1,7);
+  rg.setNumberFormat("@");
+  rg.setValues([["",st,nr,kd,"",kini,OLEH]]);
+  var c1=sh.getRange(no,15);c1.setNumberFormat("0.00");c1.setValue(baru);
+  var c2=sh.getRange(no,19);c2.setNumberFormat("0.00");c2.setValue(am);
+  if(st==="Lunas"){
+    try{kreditGanjaran(ss,r,jumlah);}catch(x){}
+    try{kreditKomisen(ss,r,jumlah,"");}catch(x){}
+    try{kreditUlang(sh,no,r,jumlah);}catch(x){}
+  }
+  var lg=ss.getSheetByName("Bayaran");
+  if(!lg){
+    lg=ss.insertSheet("Bayaran",ss.getNumSheets());
+    var lh=lg.getRange(1,1,1,10);lh.setNumberFormat("@");
+    lh.setValues([["No Resit","Tarikh Bayar","Nama","Telefon","Tarikh Rawatan","Masa","Rawatan","Amaun (RM)","Kaedah","Diterima Oleh"]]);
+  }
+  var lr=lg.getLastRow()+1, lrg=lg.getRange(lr,1,1,10);
+  lrg.setNumberFormat("@");
+  lrg.setValues([[nr,kini,r[1],r[2],r[5],r[6],r[3],"",kd,OLEH]]);
+  var ca=lg.getRange(lr,8);ca.setNumberFormat("0.00");ca.setValue(am);
+  return {nama:r[1],tel:r[2],rawatan:r[3],tambah:r[4],tarikh:r[5],masa:r[6],jumlah:jumlah,diskaun:nombor(r[21]),amaun:am,dibayar:baru,baki:bulat(jumlah-baru),status:st};
+}
+function bayar(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var am=bulat(angka(p.amaun||0)), tip=bulat(angka(p.tip||0));
+  if(!(am>=0)||am>100000||!(tip>=0)||tip>10000||(!(am>0)&&!(tip>0)))return jsonOut({ok:false,ralat:"Amaun tidak sah."});
+  var kd=KAEDAH.filter(function(x){return x===p.kaedah;})[0];
+  if(!kd)return jsonOut({ok:false,ralat:"Kaedah bayaran tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+    if(lepas(r)&&ARAS<3)return tolak();
+    pastikanKepala(sh);
+    var jumlah=nombor(r[10]), lama=nombor(r[14]);
+    if(lama+am>jumlah+0.005)return jsonOut({ok:false,ralat:"Amaun melebihi baki (RM"+bulat(jumlah-lama).toFixed(2)+"). Lebihan sebagai tip, isi dalam ruangan Tip."});
+    var nr=noResit(), kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+    var b=am>0?catatBayar(ss,sh,no,r,am,nr,kd,kini):{jumlah:jumlah,diskaun:nombor(r[21]),dibayar:lama,baki:bulat(jumlah-lama),status:r[15]||statusBayar(lama,jumlah)};
+    if(tip>0)catatTip(r,tip,nr,kd,kini);
+    return jsonOut({ok:true,resit:{no:nr,tarikh:kini,amaun:am,tip:tip,kaedah:kd,oleh:OLEH,jumlah:b.jumlah,diskaun:b.diskaun,dibayar:b.dibayar,baki:b.baki,status:b.status}});
+  }finally{lock.releaseLock();}
+}
+// Satu bayaran untuk beberapa tempahan (cth. seorang membayar untuk 2 tempahan). Semua-atau-tiada.
+function bayarKumpul(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var kd=KAEDAH.filter(function(x){return x===p.kaedah;})[0];
+  if(!kd)return jsonOut({ok:false,ralat:"Kaedah bayaran tidak sah."});
+  var al;
+  try{al=JSON.parse(String(p.alok||""));}catch(x){al=null;}
+  if(!Array.isArray(al)||al.length<2||al.length>10)return jsonOut({ok:false,ralat:"Senarai tempahan tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), items=[], seen={}, jum=0;
+    for(var i=0;i<al.length;i++){
+      var a=al[i]||{}, am=bulat(angka(a.amt));
+      if(!(am>0)||am>100000)return jsonOut({ok:false,ralat:"Amaun tidak sah."});
+      var no=cariBaris(sh,{no:String(a.no),cap:String(a.cap),nama:String(a.nama),tel:String(a.tel),tarikh:String(a.tarikh),masa:String(a.masa)});
+      if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+      if(seen[no])return jsonOut({ok:false,ralat:"Tempahan berulang dalam senarai."});
+      seen[no]=1;
+      var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+      if(lepas(r)&&ARAS<3)return tolak();
+      var bk=bulat(nombor(r[10])-nombor(r[14]));
+      if(am>bk+0.005)return jsonOut({ok:false,ralat:"Amaun untuk "+r[1]+" melebihi baki (RM"+bk.toFixed(2)+")."});
+      items.push({no:no,r:r,am:am});jum+=am;
+    }
+    pastikanKepala(sh);
+    var nr=noResit(), kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+    var tip=bulat(angka(p.tip||0));if(!(tip>=0)||tip>10000)tip=0;
+    var baris=items.map(function(it){return catatBayar(ss,sh,it.no,it.r,it.am,nr,kd,kini);});
+    if(tip>0)catatTip(items[0].r,tip,nr,kd,kini);
+    return jsonOut({ok:true,resit:{no:nr,tarikh:kini,kaedah:kd,oleh:OLEH,amaun:bulat(jum),tip:tip,baris:baris,pembayar:{nama:items[0].r[1],tel:items[0].r[2]}}});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Tip (tabung tip untuk semua staf; bukan jualan, bukan komisen) ---------- */
+function lembarTip(){return lembar("Tip",["Tarikh","No Resit","Nama","Telefon","Tarikh Rawatan","Rawatan","Tip (RM)","Kaedah","Diterima Oleh","Status","Pembatalan"]);}
+function catatTip(r,tip,nr,kd,kini){
+  var ts=lembarTip(), lr=ts.getLastRow()+1, rg=ts.getRange(lr,1,1,11);
+  rg.setNumberFormat("@");
+  rg.setValues([[kini,nr,r[1],r[2],r[5],r[3],"",kd,OLEH,"",""]]);
+  var c=ts.getRange(lr,7);c.setNumberFormat("0.00");c.setValue(tip);
+}
+// Jumlah tip aktif bagi setiap tempahan (kunci: nama|telefon|tarikh rawatan)
+function petaTip(){
+  var ts=SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Tip"), m={};
+  if(!ts)return m;
+  var v=ts.getDataRange().getDisplayValues();
+  for(var i=1;i<v.length;i++){if(v[i][9]==="DIBATALKAN")continue;var k=v[i][2]+"|"+v[i][3]+"|"+v[i][4];m[k]=bulat((m[k]||0)+nombor(v[i][6]));}
+  return m;
+}
+function batalTipResit(r,nr,ket){
+  var ts=SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Tip"), jum=0;
+  if(!ts)return 0;
+  var v=ts.getDataRange().getDisplayValues();
+  for(var i=1;i<v.length;i++){
+    if(v[i][1]!==nr||v[i][2]!==r[1]||v[i][3]!==r[2]||v[i][9]==="DIBATALKAN")continue;
+    var c=ts.getRange(i+1,10,1,2);c.setNumberFormat("@");c.setValues([["DIBATALKAN",ket]]);jum=bulat(jum+nombor(v[i][6]));
+  }
+  return jum;
+}
+
+/* ---------- Batal bayaran yang salah (SYSADMIN) ---------- */
+// Baki bersih ganjaran rujukan bagi satu tempahan: Kredit tolak Dibatalkan (kunci sama)
+function bersihGanjaran(v,k){
+  var b=0;
+  for(var i=1;i<v.length;i++){if(v[i][5]!==k)continue;if(v[i][3]==="Kredit")b+=nombor(v[i][4]);else if(v[i][3]==="Dibatalkan")b-=nombor(v[i][4]);}
+  return bulat(b);
+}
+function lembarBayaran(){
+  var lg=lembar("Bayaran",["No Resit","Tarikh Bayar","Nama","Telefon","Tarikh Rawatan","Masa","Rawatan","Amaun (RM)","Kaedah","Diterima Oleh"]);
+  var h=lg.getRange(1,11,1,2);
+  if(String(h.getDisplayValues()[0][0]||"")===""){h.setNumberFormat("@");h.setValues([["Status","Pembatalan"]]);}
+  return lg;
+}
+// Senarai bayaran bagi satu tempahan (padanan nama + telefon; 'sama' = tarikh & masa rawatan sama)
+function senaraiBayaran(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var sh=utama(), no=cariBaris(sh,p);
+  if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+  var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0], v=lembarBayaran().getDataRange().getDisplayValues(), out=[];
+  for(var i=1;i<v.length;i++){
+    var b=v[i];if(b[2]!==r[1]||b[3]!==r[2])continue;
+    out.push({baris:i+1,resit:b[0],tarikh:b[1],rawatan:b[6],tr:b[4],masa:b[5],amaun:nombor(b[7]),kaedah:b[8],oleh:b[9],batal:b[10]==="DIBATALKAN"?(b[11]||"Dibatalkan"):"",sama:b[4]===r[5]&&b[5]===r[6]});
+  }
+  var tv=lembarTip().getDataRange().getDisplayValues();
+  for(var t=1;t<tv.length;t++){
+    var x=tv[t];if(x[2]!==r[1]||x[3]!==r[2])continue;
+    out.push({jenis:"tip",baris:t+1,resit:x[1],tarikh:x[0],rawatan:x[5],tr:x[4],masa:"",amaun:nombor(x[6]),kaedah:x[7],oleh:x[8],batal:x[9]==="DIBATALKAN"?(x[10]||"Dibatalkan"):"",sama:x[4]===r[5]});
+  }
+  out.sort(function(a,b){return (b.sama?1:0)-(a.sama?1:0)||(a.jenis===b.jenis?b.baris-a.baris:(a.jenis==="tip"?1:-1));});
+  return jsonOut({ok:true,data:out,dibayar:nombor(r[14]),jumlah:nombor(r[10]),status:r[15]});
+}
+function batalBayar(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0], lg=lembarBayaran(), bn=parseInt(p.baris,10);
+    if(String(p.jenis||"")==="tip"){
+      var tsh=lembarTip();
+      if(!(bn>=2&&bn<=tsh.getLastRow()))return jsonOut({ok:false,ralat:"Rekod tip tidak dijumpai. Buka semula."});
+      var tr=tsh.getRange(bn,1,1,11).getDisplayValues()[0];
+      if(tr[1]!==String(p.resit||"")||tr[2]!==r[1]||tr[3]!==r[2])return jsonOut({ok:false,ralat:"Rekod tip telah berubah. Buka semula."});
+      if(tr[9]==="DIBATALKAN")return jsonOut({ok:false,ralat:"Tip ini sudah dibatalkan."});
+      var tm=tsh.getRange(bn,10,1,2);tm.setNumberFormat("@");
+      tm.setValues([["DIBATALKAN",Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a")+" oleh "+OLEH+(tx(p.sebab,120)?" · "+tx(p.sebab,120):"")]]);
+      return jsonOut({ok:true,tipSahaja:true,amaun:nombor(tr[6]),laras:{komisen:0,komisenDibayar:0,ganjaran:0,tip:nombor(tr[6])},dibayar:nombor(r[14]),status:r[15]});
+    }
+    if(!(bn>=2&&bn<=lg.getLastRow()))return jsonOut({ok:false,ralat:"Rekod bayaran tidak dijumpai. Buka semula."});
+    var b=lg.getRange(bn,1,1,12).getDisplayValues()[0];
+    if(b[0]!==String(p.resit||"")||b[2]!==r[1]||b[3]!==r[2])return jsonOut({ok:false,ralat:"Rekod bayaran telah berubah. Buka semula."});
+    if(b[10]==="DIBATALKAN")return jsonOut({ok:false,ralat:"Bayaran ini sudah dibatalkan."});
+    var am=nombor(b[7]), lama=nombor(r[14]), jumlah=nombor(r[10]);
+    if(!(am>0))return jsonOut({ok:false,ralat:"Amaun bayaran tidak sah."});
+    if(am>lama+0.005)return jsonOut({ok:false,ralat:"Amaun RM"+am.toFixed(2)+" lebih daripada jumlah dibayar tempahan ini (RM"+lama.toFixed(2)+"). Mungkin bayaran ini untuk tempahan lain."});
+    var kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"), sebab=tx(p.sebab,120);
+    var mk=lg.getRange(bn,11,1,2);mk.setNumberFormat("@");
+    mk.setValues([["DIBATALKAN",kini+" oleh "+OLEH+(sebab?" · "+sebab:"")]]);
+    var baru=bulat(lama-am), stLama=r[15], st=statusBayar(baru,jumlah);
+    // Bayaran terakhir yang masih sah (utamakan padanan tarikh & masa)
+    var v=lg.getDataRange().getDisplayValues(), akhir=null, longgar=null;
+    if(baru>0)for(var i=1;i<v.length;i++){
+      var x=v[i];if(i+1===bn||x[10]==="DIBATALKAN"||x[2]!==r[1]||x[3]!==r[2])continue;
+      if(x[4]===r[5]&&x[5]===r[6])akhir=x;else longgar=x;
+    }
+    akhir=akhir||longgar;
+    var rg=sh.getRange(no,16,1,6);rg.setNumberFormat("@");
+    rg.setValues([[st,akhir?akhir[0]:"",akhir?akhir[8]:"","",akhir?akhir[1]:"",akhir?akhir[9]:""]]);
+    var c1=sh.getRange(no,15);c1.setNumberFormat("0.00");c1.setValue(baru>0?baru:"");
+    var c2=sh.getRange(no,19);if(akhir){c2.setNumberFormat("0.00");c2.setValue(nombor(akhir[7]));}else c2.setValue("");
+    var laras={komisen:0,komisenDibayar:0,ganjaran:0};
+    if(stLama==="Lunas"&&st!=="Lunas"){try{laras=larasBayar(ss,r);}catch(x){}}
+    laras.tip=batalTipResit(r,b[0],kini+" oleh "+OLEH+" (bersama bayaran)");
+    return jsonOut({ok:true,laras:laras,dibayar:baru,status:st,amaun:am});
+  }finally{lock.releaseLock();}
+}
+// Status turun daripada Lunas: buang komisen belum dibayar, tarik balik ganjaran rujukan (bukan ganjaran yang ditebus)
+function larasBayar(ss,r){
+  var k=kunciTempahan(r), out={komisen:0,komisenDibayar:0,ganjaran:0,ulang:0};
+  var km=ss.getSheetByName("Komisen");
+  if(km){
+    var v=km.getDataRange().getDisplayValues();
+    for(var i=v.length-1;i>=1;i--){
+      var kk=String(v[i][2]);
+      if(kk!==k&&kk.indexOf(k+"#")!==0)continue;
+      if(v[i][8]==="Dibayar")out.komisenDibayar++;else{km.deleteRow(i+1);out.komisen++;}
+    }
+  }
+  var gj=ss.getSheetByName("Ganjaran");
+  if(gj){
+    var gv=gj.getDataRange().getDisplayValues(), bs=bersihGanjaran(gv,k), kr=null;
+    for(var j=1;j<gv.length;j++)if(gv[j][3]==="Kredit"&&gv[j][5]===k)kr=gv[j];
+    if(kr&&bs>0.005){
+      var lr=gj.getLastRow()+1, rg=gj.getRange(lr,1,1,8);rg.setNumberFormat("@");
+      rg.setValues([[Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),kr[1],kr[2],"Dibatalkan","",k,"Bayaran tempahan rakan dibatalkan ("+String(r[1]).split(" ")[0]+")",OLEH]]);
+      var c=gj.getRange(lr,5);c.setNumberFormat("0.00");c.setValue(bs);out.ganjaran=bs;
+    }
+    out.ulang=tarikUlang(gj,k,"Lawatan berulang dibatalkan (bayaran dibatalkan)");
+  }
+  return out;
+}
+
+/* ---------- Ganjaran lawatan berulang (5%) ---------- */
+// Tempahan yang menjadi Lunas: jika no. telefon ini sudah ada sekurang-kurangnya satu tempahan Lunas lain,
+// pelanggan dapat ULANG_PCT% daripada jumlah tempahan ini sebagai ganjaran (sekali bagi setiap tempahan).
+// Satu "lawatan" = tempahan (tidak dibatalkan) yang Lunas, atau yang tarikh rawatannya sudah lepas.
+function lawatan(r,hariIni){return !!r[1]&&!ce(r,24)&&(String(r[15])==="Lunas"||(iso(r[5])&&iso(r[5])<hariIni));}
+// Kunci susunan lawatan: tarikh rawatan, masa, kemudian masa tempahan dibuat (tempahan rakan yang ditambah kemudian = lawatan seterusnya)
+function kunciLawatan(r,i){
+  var c=String(r[0]||"").match(/(\d{2})\/(\d{2})\/(\d{2})\s+(.+)/);
+  return iso(r[5])+" "+to24(r[6])+" "+(c?c[3]+c[2]+c[1]+to24(c[4]):"")+" "+("00000"+i).slice(-6);
+}
+// Rancang ganjaran lawatan berulang bagi satu no. telefon. Setiap tempahan = satu lawatan (termasuk tempahan tambahan
+// untuk rakan di bawah nama & telefon pelanggan yang sama). Lawatan pertama tiada ganjaran; lawatan ke-2 dan seterusnya dapat ULANG_PCT%.
+// semua=false: hanya tempahan Lunas diberi ganjaran (automatik semasa bayaran); semua=true: termasuk tempahan lepas yang bayarannya belum direkod.
+function rancangUlang(v,gv,tel,semua,hariIni,kini){
+  var L=[];
+  for(var i=1;i<v.length;i++){var r=v[i];if(noTel(r[2])===tel&&lawatan(r,hariIni))L.push({r:r,s:kunciLawatan(r,i)});}
+  L.sort(function(a,b){return a.s<b.s?-1:a.s>b.s?1:0;});
+  var layak=[];
+  for(var q=1;q<L.length;q++)if(iso(L[q].r[5])>=ULANG_MULA)layak.push({r:L[q].r,ke:q+1});
+  if(!layak.length)return [];
+  var sudah=0, ada={};
+  for(var j=1;j<gv.length;j++){
+    var kk=gv[j][5];
+    if(gv[j][1]===tel&&/#ulang$/.test(kk)&&!ada[kk]&&bersihGanjaran(gv,kk)>0.005){ada[kk]=1;sudah++;}
+  }
+  var perlu=layak.length-sudah, out=[];
+  if(perlu<=0)return [];
+  var ah=null;
+  for(var m=0;m<layak.length&&perlu>0;m++){
+    var r=layak[m].r, k=kunciTempahan(r)+"#ulang", am=bulat(nombor(r[10])*ULANG_PCT/100), lunas=String(r[15])==="Lunas";
+    if(ada[k]||!(am>0)||(!semua&&!lunas))continue;
+    if(!ah)ah=cariAhli(tel)||{nama:""};
+    out.push([kini,tel,ah.nama||r[1],"Kredit",am,k,"Lawatan ke-"+layak[m].ke+": "+r[3]+" ("+r[5]+")"+(lunas?"":" - bayaran belum direkod dalam app"),OLEH||"auto",lunas]);
+    perlu--;
+  }
+  return out;
+}
+function tulisUlang(lg,baru){
+  if(!baru.length)return;
+  var lr=lg.getLastRow()+1, rg=lg.getRange(lr,1,baru.length,8);
+  rg.setNumberFormat("@");
+  rg.setValues(baru.map(function(t){return [t[0],t[1],t[2],t[3],"",t[5],t[6],t[7]];}));
+  var c=lg.getRange(lr,5,baru.length,1);c.setNumberFormat("0.00");c.setValues(baru.map(function(t){return [t[4]];}));
+}
+// Dipanggil bila tempahan menjadi Lunas: selaraskan ganjaran lawatan berulang bagi no. telefon pelanggan ini.
+function kreditUlang(sh,no,r,jumlah){
+  var tel=noTel(r[2]);if(!tel||!(ULANG_PCT>0))return 0;
+  var lg=lembarGj(), hariIni=Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd");
+  var baru=rancangUlang(sh.getDataRange().getDisplayValues(),lg.getDataRange().getDisplayValues(),tel,false,hariIni,Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"));
+  tulisUlang(lg,baru);
+  return baru.reduce(function(a,t){return bulat(a+t[4]);},0);
+}
+// SYSADMIN: beri ganjaran lawatan berulang bagi tempahan lama bermula ULANG_MULA (selamat dijalankan berulang kali).
+function ulangJana(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try{
+    var hariIni=Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd"), v=utama().getRange(1,1,Math.max(utama().getLastRow(),1),NMAX).getDisplayValues();
+    var lg=lembarGj(), gv=lg.getDataRange().getDisplayValues(), tels={}, kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+    for(var i=1;i<v.length;i++){var t=noTel(v[i][2]);if(t&&lawatan(v[i],hariIni))tels[t]=1;}
+    var baru=[], jum=0, belum=0, plg={};
+    Object.keys(tels).forEach(function(tel){
+      rancangUlang(v,gv,tel,true,hariIni,kini).forEach(function(t){baru.push(t);jum=bulat(jum+t[4]);plg[tel]=1;if(!t[8])belum++;});
+    });
+    tulisUlang(lg,baru);
+    return jsonOut({ok:true,tambah:baru.length,pelanggan:Object.keys(plg).length,jumlah:jum,belum:belum});
+  }finally{lock.releaseLock();}
+}
+function tarikUlang(gj,k,ket){
+  var ku=k+"#ulang", g=gj.getDataRange().getDisplayValues(), bs=bersihGanjaran(g,ku), kr=null;
+  if(!(bs>0.005))return 0;
+  for(var j=1;j<g.length;j++)if(g[j][3]==="Kredit"&&g[j][5]===ku)kr=g[j];
+  if(!kr)return 0;
+  var lr=gj.getLastRow()+1, rg=gj.getRange(lr,1,1,8);rg.setNumberFormat("@");
+  rg.setValues([[Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),kr[1],kr[2],"Dibatalkan","",ku,ket,OLEH]]);
+  var c=gj.getRange(lr,5);c.setNumberFormat("0.00");c.setValue(bs);
+  return bs;
+}
+
+/* ---------- Semak slot penuh / terapis sibuk ---------- */
+function konflik(sh,no,tk,ms,tempoh,ter,org){
+  org=Math.max(1,parseInt(org,10)||1);
+  var v=sh.getDataRange().getDisplayValues(), occ={}, st=mins(ms), en=st+tempoh;
+  var hs=Math.floor(st/60), n=Math.ceil(tempoh/60), tl=String(ter||"").trim().toLowerCase();
+  for(var i=1;i<v.length;i++){
+    if(i+1===no)continue;
+    var r=v[i];
+    if(iso(r[5])!==tk||ce(r,24))continue;
+    var s2=mins(r[6]), d2=nombor(r[11])||60, h2=Math.floor(s2/60), n2=Math.ceil(d2/60);
+    var o2=Math.max(1,parseInt(nombor(r[7]),10)||1);
+    for(var k=0;k<n2;k++)occ[h2+k]=(occ[h2+k]||0)+o2;
+    if(tl&&String(r[8]).trim().toLowerCase()===tl&&s2<en&&st<s2+d2)
+      return "Terapis "+ter+" sibuk pada masa itu ("+r[1]+", "+r[6]+").";
+  }
+  for(var j=0;j<n;j++){
+    if((occ[hs+j]||0)+org>KAPASITI)return "Slot penuh pada "+to12((hs+j)+":00")+" ("+(occ[hs+j]||0)+" daripada "+KAPASITI+" orang sudah ditempah).";
+  }
+  return "";
+}
+
+/* ---------- Loyalty: ahli (telefon + PIN), ganjaran rakan ---------- */
+function noTel(t){
+  var d=String(t||"").replace(/\D/g,"");
+  if(!d)return "";
+  if(d.indexOf("60")===0)return d;
+  if(d.charAt(0)==="0")return "6"+d;
+  return d;
+}
+function lembar(nama,kepala){
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=ss.getSheetByName(nama);
+  if(!sh){
+    sh=ss.insertSheet(nama,ss.getNumSheets());
+    var h=sh.getRange(1,1,1,kepala.length);h.setNumberFormat("@");h.setValues([kepala]);
+  }
+  return sh;
+}
+function lembarAhli(){return lembar("Ahli",["Telefon","Nama","Kod Rujukan","Salt","PIN Hash","Didaftar"]);}
+function lembarGj(){return lembar("Ganjaran",["Tarikh","Telefon","Nama","Jenis","Amaun (RM)","Kunci","Butiran","Oleh"]);}
+function cariAhli(tel){
+  var n=noTel(tel);if(!n)return null;
+  var sh=lembarAhli(), v=sh.getDataRange().getDisplayValues();
+  for(var i=1;i<v.length;i++)if(v[i][0]===n)return {baris:i+1,tel:v[i][0],nama:v[i][1],kod:v[i][2],salt:v[i][3],hash:v[i][4]};
+  return null;
+}
+function ahliDariKod(kod){
+  kod=String(kod||"").toUpperCase();if(!kod)return null;
+  var v=lembarAhli().getDataRange().getDisplayValues();
+  for(var i=1;i<v.length;i++)if(String(v[i][2]).toUpperCase()===kod)return {baris:i+1,tel:v[i][0],nama:v[i][1],kod:v[i][2]};
+  return null;
+}
+function hashPin(salt,pin){
+  var b=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,salt+":"+pin);
+  return b.map(function(x){return ("0"+(x&255).toString(16)).slice(-2);}).join("");
+}
+function kodRakanSah(kod,tel){
+  kod=String(kod||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);
+  if(!kod)return "";
+  var a=ahliDariKod(kod);
+  if(!a||a.tel===noTel(tel))return "";
+  if(cariAhli(tel))return ""; // ganjaran rujukan hanya untuk pelanggan yang belum menjadi member
+  return kod;
+}
+function bakiGanjaran(tel){
+  var n=noTel(tel);if(!n)return 0;
+  var v=lembarGj().getDataRange().getDisplayValues(), b=0;
+  for(var i=1;i<v.length;i++){
+    if(v[i][1]!==n)continue;
+    var a=nombor(v[i][4]);
+    b+=(v[i][3]==="Kredit")?a:-a;
+  }
+  return bulat(b);
+}
+function kreditGanjaran(ss,r,jumlah){
+  var kod=String(ce(r,23)||"").toUpperCase();if(!kod||!(jumlah>0))return;
+  var ah=ahliDariKod(kod);if(!ah||ah.tel===noTel(r[2]))return;
+  var kunci=[r[0],r[1],r[2],r[5],r[6]].join("|"), lg=lembarGj(), v=lg.getDataRange().getDisplayValues();
+  if(bersihGanjaran(v,kunci)>0.005)return; // sekali bagi setiap tempahan (kecuali kredit lama sudah ditarik balik)
+  var am=bulat(jumlah*GANJARAN_PCT/100);if(!(am>0))return;
+  var lr=lg.getLastRow()+1, rg=lg.getRange(lr,1,1,8);
+  rg.setNumberFormat("@");
+  rg.setValues([[Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),ah.tel,ah.nama,"Kredit","",kunci,"Rujukan: "+r[1]+" - "+r[3]+" ("+r[5]+")",OLEH||"auto"]]);
+  var c=lg.getRange(lr,5);c.setNumberFormat("0.00");c.setValue(am);
+}
+function gagalPin(tel){
+  var pr=PropertiesService.getScriptProperties(), k="pin_"+tel, o={};
+  try{o=JSON.parse(pr.getProperty(k)||"{}");}catch(x){}
+  return {pr:pr,k:k,o:o};
+}
+function ahliDaftar(p){
+  var tel=noTel(p.tel), pin=String(p.pin||""), nama=tx(p.nama,80).trim();
+  if(tel.length<10||tel.length>13)return jsonOut({ok:false,ralat:"Nombor telefon tidak sah."});
+  if(!/^\d{4}$/.test(pin))return jsonOut({ok:false,ralat:"PIN mesti 4 digit."});
+  if(nama.length<2)return jsonOut({ok:false,ralat:"Sila masukkan nama seperti dalam tempahan."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var gl=gagalPin("daf_"+tel), kini=new Date().getTime();
+    if(gl.o.hingga&&kini<gl.o.hingga)return jsonOut({ok:false,ralat:"Terlalu banyak percubaan. Cuba lagi dalam beberapa minit."});
+    if(cariAhli(tel))return jsonOut({ok:false,ralat:"Nombor ini sudah berdaftar. Sila log masuk."});
+    var v=utama().getDataRange().getDisplayValues(), ada="", nm="", sama=function(a){return String(a).toLowerCase().replace(/\s+/g," ").trim();};
+    for(var i=1;i<v.length;i++)if(noTel(v[i][2])===tel&&sama(v[i][1])===sama(nama)){ada=1;nm=v[i][1];}
+    if(!ada){
+      var n=(gl.o.n||0)+1;
+      gl.pr.setProperty(gl.k,JSON.stringify(n>=5?{n:0,hingga:kini+600000}:{n:n,hingga:0}));
+      return jsonOut({ok:false,ralat:"Tiada tempahan dengan nombor dan nama ini. Gunakan nama yang sama seperti semasa menempah."});
+    }
+    // Kod ahli: 4 huruf rawak (konsonan sahaja, elak perkataan) + 4 digit nombor turutan (0001, 0002, ...)
+    var abc="BCDFGHJKLMNPQRSTVWXZ", sh=lembarAhli(), av=sh.getDataRange().getDisplayValues(), seq=av.length-1, kod, mm;
+    for(var q=1;q<av.length;q++){mm=/^[A-Z]{4}(\d{4})$/.exec(String(av[q][2]).toUpperCase());if(mm&&+mm[1]>=seq)seq=+mm[1];}
+    seq=seq+1;
+    do{kod="";for(var j=0;j<4;j++)kod+=abc.charAt(Math.floor(Math.random()*abc.length));kod+=("0000"+seq).slice(-4);}while(ahliDariKod(kod));
+    var salt=Utilities.getUuid(), lr=sh.getLastRow()+1, rg=sh.getRange(lr,1,1,6);
+    rg.setNumberFormat("@");
+    rg.setValues([[tel,nm,kod,salt,hashPin(salt,pin),Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a")]]);
+    return jsonOut({ok:true,daftar:true});
+  }finally{lock.releaseLock();}
+}
+function ahliMasuk(p){
+  var tel=noTel(p.tel), pin=String(p.pin||"");
+  if(!tel||!/^\d{4}$/.test(pin))return jsonOut({ok:false,ralat:"Nombor telefon atau PIN tidak sah."});
+  var gl=gagalPin(tel), kini=new Date().getTime();
+  if(gl.o.hingga&&kini<gl.o.hingga)return jsonOut({ok:false,ralat:"Terlalu banyak percubaan. Cuba lagi dalam beberapa minit."});
+  var ah=cariAhli(tel);
+  if(!ah||hashPin(ah.salt,pin)!==ah.hash){
+    var n=(gl.o.n||0)+1;
+    gl.pr.setProperty(gl.k,JSON.stringify(n>=5?{n:0,hingga:kini+600000}:{n:n,hingga:0}));
+    return jsonOut({ok:false,ralat:"Nombor telefon atau PIN salah."});
+  }
+  gl.pr.deleteProperty(gl.k);
+  var v=utama().getDataRange().getDisplayValues(), sej=[];
+  for(var i=1;i<v.length;i++){
+    var r=v[i];
+    if(noTel(r[2])!==tel)continue;
+    sej.push({rawatan:r[3],tambah:r[4],tarikh:r[5],masa:r[6],jumlah:r[10],diskaun:ce(r,21),dibayar:ce(r,14),status:ce(r,15)||"Belum Bayar",iso:iso(r[5]),tangguh:ce(r,24)?1:0});
+  }
+  sej.sort(function(a,b){return a.iso<b.iso?1:a.iso>b.iso?-1:0;});
+  var g=lembarGj().getDataRange().getDisplayValues(), led=[], rakan={};
+  for(var j=1;j<g.length;j++){
+    if(g[j][1]!==tel)continue;
+    led.push({tarikh:g[j][0],jenis:g[j][3],amaun:nombor(g[j][4]),butir:(g[j][3]==="Kredit"&&/^Rujukan: /.test(g[j][6]))?"Rujukan rakan"+(/^Rujukan: (\S+)/.test(g[j][6])?" ("+g[j][6].match(/^Rujukan: (\S+)/)[1]+")":""):g[j][6]});
+  }
+  led.reverse();
+  return jsonOut({ok:true,nama:ah.nama,kod:ah.kod,baki:bakiGanjaran(tel),pct:GANJARAN_PCT,pctUlang:ULANG_PCT,sejarah:sej.slice(0,100),ganjaran:led.slice(0,100)});
+}
+// Ahli menukar PIN sendiri (perlu PIN lama; tertakluk kepada kunci yang sama).
+function ahliTukarPin(p){
+  var tel=noTel(p.tel), lama=String(p.pin||""), baru=String(p.pinbaru||"");
+  if(!tel||!/^\d{4}$/.test(lama)||!/^\d{4}$/.test(baru))return jsonOut({ok:false,ralat:"PIN mesti 4 digit."});
+  if(lama===baru)return jsonOut({ok:false,ralat:"PIN baharu mesti berbeza daripada PIN lama."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var gl=gagalPin(tel), kini=new Date().getTime();
+    if(gl.o.hingga&&kini<gl.o.hingga)return jsonOut({ok:false,ralat:"Terlalu banyak percubaan. Cuba lagi dalam beberapa minit."});
+    var ah=cariAhli(tel);
+    if(!ah||hashPin(ah.salt,lama)!==ah.hash){
+      var n=(gl.o.n||0)+1;
+      gl.pr.setProperty(gl.k,JSON.stringify(n>=5?{n:0,hingga:kini+600000}:{n:n,hingga:0}));
+      return jsonOut({ok:false,ralat:"PIN lama salah."});
+    }
+    gl.pr.deleteProperty(gl.k);
+    var salt=Utilities.getUuid(), rg=lembarAhli().getRange(ah.baris,4,1,2);
+    rg.setNumberFormat("@");rg.setValues([[salt,hashPin(salt,baru)]]);
+    return jsonOut({ok:true});
+  }finally{lock.releaseLock();}
+}
+/* ---------- Pautan rekod bila tempahan ditukar / dibatalkan ---------- */
+// Bila tarikh/masa ditukar, kunci tempahan berubah: kemas kini kunci dalam sheet Komisen & Ganjaran supaya tiada rekod berganda.
+function gantiKunci(lama,baru,tarikhBaru){
+  if(lama===baru)return;
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), km=ss.getSheetByName("Komisen"), gj=ss.getSheetByName("Ganjaran"), by=ss.getSheetByName("Bayaran");
+  var ts=ss.getSheetByName("Tip");
+  if(ts){
+    var ta=lama.split("|"), tb=baru.split("|"), tvv=ts.getDataRange().getDisplayValues();
+    for(var u=1;u<tvv.length;u++)if(tvv[u][2]===ta[1]&&tvv[u][3]===ta[2]&&tvv[u][4]===ta[3]){var tc=ts.getRange(u+1,5);tc.setNumberFormat("@");tc.setValue(tb[3]);}
+  }
+  if(by){
+    var a=lama.split("|"), b=baru.split("|"), bv=by.getDataRange().getDisplayValues();
+    for(var q=1;q<bv.length;q++){
+      if(bv[q][2]===a[1]&&bv[q][3]===a[2]&&bv[q][4]===a[3]&&bv[q][5]===a[4]){var bc=by.getRange(q+1,5,1,2);bc.setNumberFormat("@");bc.setValues([[b[3],b[4]]]);}
+    }
+  }
+  if(km){
+    var v=km.getDataRange().getDisplayValues();
+    for(var i=1;i<v.length;i++){
+      var k=String(v[i][2]);
+      if(k===lama||k.indexOf(lama+"#")===0){
+        var c=km.getRange(i+1,3);c.setNumberFormat("@");c.setValue(baru+k.slice(lama.length));
+        var t=km.getRange(i+1,6);t.setNumberFormat("@");t.setValue(tarikhBaru);
+      }
+    }
+  }
+  if(gj){
+    var g=gj.getDataRange().getDisplayValues();
+    for(var j=1;j<g.length;j++){
+      var k2=String(g[j][5]);
+      if(k2===lama||k2.indexOf(lama+"#")===0){var c2=gj.getRange(j+1,6);c2.setNumberFormat("@");c2.setValue(baru+k2.slice(lama.length));}
+    }
+  }
+}
+// Tempahan dibatalkan: buang komisen yang belum dibayar, tarik balik ganjaran rujukan, pulangkan ganjaran yang ditebus.
+function larasBatal(r){
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), k=kunciTempahan(r), out={komisen:0,ganjaran:0,pulang:0};
+  var km=ss.getSheetByName("Komisen");
+  if(km){
+    var v=km.getDataRange().getDisplayValues();
+    for(var i=v.length-1;i>=1;i--){
+      var kk=String(v[i][2]);
+      if((kk===k||kk.indexOf(k+"#")===0)&&v[i][8]!=="Dibayar"){km.deleteRow(i+1);out.komisen++;}
+    }
+  }
+  var gj=ss.getSheetByName("Ganjaran");
+  if(gj){
+    var g=gj.getDataRange().getDisplayValues(), kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"), tambah=[];
+    var sudah=function(jenis,kunci){for(var q=1;q<g.length;q++)if(g[q][3]===jenis&&g[q][5]===kunci)return true;return false;};
+    for(var j=1;j<g.length;j++){
+      if(g[j][5]!==k)continue;
+      var am=nombor(g[j][4]);if(!(am>0))continue;
+      if(g[j][3]==="Kredit"){
+        var bs=bulat(bersihGanjaran(g,k)-out.ganjaran);
+        if(bs>0.005){tambah.push([kini,g[j][1],g[j][2],"Dibatalkan",bs,k,"Tempahan rakan dibatalkan ("+String(r[1]).split(" ")[0]+")",OLEH]);out.ganjaran=bulat(out.ganjaran+bs);}
+      }else if(g[j][3]==="Tebus"&&!sudah("Kredit",k+"#pulang")){
+        tambah.push([kini,g[j][1],g[j][2],"Kredit",am,k+"#pulang","Pulangan ganjaran (tempahan dibatalkan)",OLEH]);out.pulang=bulat(out.pulang+am);
+      }
+    }
+    tambah.forEach(function(t){
+      var lr=gj.getLastRow()+1, rg=gj.getRange(lr,1,1,8);rg.setNumberFormat("@");
+      rg.setValues([[t[0],t[1],t[2],t[3],"",t[5],t[6],t[7]]]);
+      var c=gj.getRange(lr,5);c.setNumberFormat("0.00");c.setValue(t[4]);
+    });
+    out.ulang=tarikUlang(gj,k,"Lawatan berulang dibatalkan (tempahan dibatalkan)");
+  }
+  return out;
+}
+
+/* ---------- Komisen staf ---------- */
+function lembarKomisen(){return lembar("Komisen",["Tarikh","Kod Staf","Kunci","Pelanggan","Rawatan","Tarikh Rawatan","Jumlah (RM)","Komisen (RM)","Status","Dibayar Pada","Dibayar Oleh","Catatan"]);}
+function bulanDari(t){var m=/^(\d{2})\/(\d{2})\/(\d{2})/.exec(String(t||""));return m?("20"+m[3]+"-"+m[2]):"";}
+function bulanKini(){return Utilities.formatDate(new Date(),ZON,"yyyy-MM");}
+function kunciTempahan(r){return [r[0],r[1],r[2],r[5],r[6]].join("|");}
+function kodSah(x){
+  x=String(x||"").trim().toLowerCase();
+  var all=KOD_STAF.concat(TERAPIS);
+  for(var i=0;i<all.length;i++)if(all[i].toLowerCase()===x)return all[i];
+  return "";
+}
+function namaTerapis(t){
+  var s=String(t||"").toLowerCase(), o=[];
+  TERAPIS.forEach(function(n){if(s.indexOf(n.toLowerCase())>=0)o.push(n);});
+  return o;
+}
+// Bila terapis ditukar selepas tempahan Lunas: buang komisen terapis lama (belum dibayar) dan kira semula.
+function semulaKomisenTerapis(ss,r,nilai){
+  var lg=lembarKomisen(), v=lg.getDataRange().getDisplayValues(), k=kunciTempahan(r);
+  for(var i=v.length-1;i>=1;i--)if(String(v[i][2]).indexOf(k+"#T")===0&&v[i][8]!=="Dibayar")lg.deleteRow(i+1);
+  var r2=r.slice();r2[8]=nilai;
+  kreditKomisen(ss,r2,nombor(r[10]),"");
+}
+function komisenSatu(lg,kunci,kod,pct,k,r,jumlah,tarikh,nota){
+  if(kunci[k]||!(jumlah>0))return 0;
+  if(KOMISEN_TAMAT[kod]&&iso(r[5])>KOMISEN_TAMAT[kod])return 0; // staf sudah berhenti
+  var am=bulat(jumlah*pct/100);if(!(am>0))return 0;
+  var lr=lg.getLastRow()+1, rg=lg.getRange(lr,1,1,12);
+  rg.setNumberFormat("@");
+  rg.setValues([[tarikh,kod,k,r[1],r[3],r[5],"","","Belum Dibayar","","",nota||""]]);
+  [[7,jumlah],[8,am]].forEach(function(q){var c=lg.getRange(lr,q[0]);c.setNumberFormat("0.00");c.setValue(q[1]);});
+  kunci[k]=1;return 1;
+}
+function komisenTulis(lg,kunci,r,jumlah,tarikh,nota){
+  var n=0, kod=String(r[13]||"").trim().toUpperCase(), k=kunciTempahan(r);
+  if(KOD_STAF.indexOf(kod)>=0&&!KOMISEN_KHAS[kod])n+=komisenSatu(lg,kunci,kod,KOMISEN_PCT,k,r,jumlah,tarikh,nota);
+  Object.keys(KOMISEN_KHAS).forEach(function(kh){n+=komisenSatu(lg,kunci,kh,KOMISEN_KHAS[kh],k+"#"+kh,r,jumlah,tarikh,nota);});
+  var tn=namaTerapis(r[8]);
+  tn.forEach(function(nm){n+=komisenSatu(lg,kunci,nm,TERAPIS_PCT/tn.length,k+"#T"+nm,r,jumlah,tarikh,nota);});
+  return n;
+}
+function kreditKomisen(ss,r,jumlah,tarikh){
+  var lg=lembarKomisen(), v=lg.getDataRange().getDisplayValues(), kunci={};
+  if(String(lg.getRange(1,12).getDisplayValues()[0][0]||"")===""){var hh=lg.getRange(1,12);hh.setNumberFormat("@");hh.setValue("Catatan");}
+  var k=kunciTempahan(r);
+  for(var i=1;i<v.length;i++){
+    kunci[v[i][2]]=1;
+    if((v[i][2]===k||v[i][2].indexOf(k+"#")===0)&&String(v[i][11]||"")!==""){var cn=lg.getRange(i+1,12);cn.setNumberFormat("@");cn.setValue("");} // kini sudah Lunas
+  }
+  return komisenTulis(lg,kunci,r,jumlah,tarikh||Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),"");
+}
+// Komisen hanya dikira bila tempahan sudah dibayar penuh DAN pelanggan sudah datang (tarikh rawatan hari ini atau sudah lepas).
+// Bulan komisen = bulan yang lebih kemudian antara bulan bayaran dan bulan rawatan (bila komisen benar-benar diperoleh).
+// semua=true: termasuk tempahan yang belum datang (untuk dilaporkan berasingan).
+function komisenBaris(semua){
+  var v=lembarKomisen().getDataRange().getDisplayValues(), o=[], hariIni=Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd");
+  for(var i=1;i<v.length;i++){
+    if(!v[i][1])continue;
+    var t=iso(v[i][5]), datang=!t||t<=hariIni, bb=bulanDari(v[i][0]), bt=t?t.slice(0,7):"";
+    if(!datang&&!semua)continue;
+    o.push({kod:v[i][1],pel:v[i][3],rawatan:v[i][4],tarikh:v[i][0],tempahan:v[i][5],jumlah:nombor(v[i][6]),komisen:nombor(v[i][7]),status:v[i][8],nota:v[i][11]||"",bulan:(bt>bb?bt:bb),datang:datang,baris:i+1});
+  }
+  return o;
+}
+function ringkasKomisen(rows){
+  var t={bil:0,jumlah:0,komisen:0,belum:0,dibayar:0};
+  rows.forEach(function(x){t.bil++;t.jumlah+=x.jumlah;t.komisen+=x.komisen;if(x.status==="Dibayar")t.dibayar+=x.komisen;else t.belum+=x.komisen;});
+  Object.keys(t).forEach(function(k){t[k]=bulat(t[k]);});return t;
+}
+function bulanSenarai(rows){
+  var m={};m[bulanKini()]=1;rows.forEach(function(x){if(x.bulan)m[x.bulan]=1;});
+  return Object.keys(m).sort().reverse();
+}
+function komisenLaporan(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var semuaRows=komisenBaris(true), rows=semuaRows.filter(function(x){return x.datang;}), bulan=/^\d{4}-\d{2}$/.test(String(p.bulan||""))?String(p.bulan):bulanKini();
+  var akan=ringkasKomisen(semuaRows.filter(function(x){return !x.datang;}));
+  var pin={}, pv=lembar("PIN Staf",["Kod","Salt","PIN Hash"]).getDataRange().getDisplayValues();
+  for(var i=1;i<pv.length;i++)pin[pv[i][0]]=1;
+  // Julat tarikh rawatan (pilihan): dari & hingga dalam format yyyy-MM-dd
+  var dari=String(p.dari||""), hingga=String(p.hingga||""), julat=/^\d{4}-\d{2}-\d{2}$/.test(dari)&&/^\d{4}-\d{2}-\d{2}$/.test(hingga)&&dari<=hingga;
+  var bl=rows.filter(function(x){if(julat){var t=iso(x.tempahan);return t>=dari&&t<=hingga;}return x.bulan===bulan;});
+  var ring=function(k,t){var s2=ringkasKomisen(bl.filter(function(x){return x.kod===k;}));s2.kod=k;s2.pin=!!pin[k];s2.t=!!t;s2.tamat=KOMISEN_TAMAT[k]||"";return s2;};
+  var staf=KOD_STAF.map(function(k){return ring(k,false);}), terapis=TERAPIS.map(function(k){return ring(k,true);});
+  return jsonOut({ok:true,bulan:bulan,akanDatang:akan,julat:julat?{dari:dari,hingga:hingga}:null,bulanList:bulanSenarai(rows),staf:staf,terapis:terapis,jumlah:ringkasKomisen(bl),baris:bl.map(function(x){return {kod:x.kod,pel:x.pel,rawatan:x.rawatan,tempahan:x.tempahan,jumlah:x.jumlah,komisen:x.komisen,status:x.status,nota:x.nota};})});
+}
+function komisenBayar(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var kod=kodSah(p.kod), bulan=String(p.bulan||""), dari=String(p.dari||""), hingga=String(p.hingga||"");
+  var julat=/^\d{4}-\d{2}-\d{2}$/.test(dari)&&/^\d{4}-\d{2}-\d{2}$/.test(hingga)&&dari<=hingga;
+  if(!kod||(!julat&&!/^\d{4}-\d{2}$/.test(bulan)))return jsonOut({ok:false,ralat:"Kod staf, bulan atau tarikh tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var lg=lembarKomisen(), n=0, jum=0, kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a");
+    komisenBaris().forEach(function(x){
+      if(x.kod!==kod||x.status==="Dibayar")return;
+      if(julat){var t=iso(x.tempahan);if(t<dari||t>hingga)return;}else if(x.bulan!==bulan)return;
+      var c=lg.getRange(x.baris,9,1,3);c.setNumberFormat("@");c.setValues([["Dibayar",kini,OLEH]]);n++;jum+=x.komisen;
+    });
+    return jsonOut({ok:true,bil:n,jumlah:bulat(jum)});
+  }finally{lock.releaseLock();}
+}
+// Kira komisen untuk tempahan lama bermula KOMISEN_MULA (selamat dijalankan berulang kali).
+// Tempahan Lunas dikira penuh. Tempahan yang sudah berlalu tetapi bayaran belum direkod dalam app turut dimasukkan dengan catatan.
+function komisenJana(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try{
+    var lg=lembarKomisen(), v=lg.getDataRange().getDisplayValues(), kunci={}, n=0, hariIni=Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd");
+    if(String(v[0][11]||"")===""){var h2=lg.getRange(1,12);h2.setNumberFormat("@");h2.setValue("Catatan");}
+    var dibuang=0;
+    var tamatBuang=0;
+    for(var d=v.length-1;d>=1;d--){ // buang komisen kod lama untuk staf khas (kini dikira 2% jualan)
+      if(KOMISEN_KHAS[v[d][1]]&&String(v[d][2]).indexOf("#")<0&&v[d][8]!=="Dibayar"){lg.deleteRow(d+1);dibuang++;continue;}
+      // staf yang sudah berhenti: buang komisen (belum dibayar) bagi tempahan selepas tarikh berhenti
+      if(KOMISEN_TAMAT[v[d][1]]&&iso(v[d][5])>KOMISEN_TAMAT[v[d][1]]&&v[d][8]!=="Dibayar"){lg.deleteRow(d+1);tamatBuang++;}
+    }
+    var rows=utama().getRange(1,1,Math.max(utama().getLastRow(),1),NMAX).getDisplayValues(), lunas={}, belumBuang=0;
+    for(var q=1;q<rows.length;q++)if(rows[q][1]&&String(rows[q][15])==="Lunas")lunas[kunciTempahan(rows[q])]=1;
+    v=lg.getDataRange().getDisplayValues();
+    for(var d2=v.length-1;d2>=1;d2--){
+      // komisen yang dulu dimasukkan walaupun bayaran belum direkod: buang jika tempahan masih belum dibayar penuh
+      if(/belum direkod/i.test(String(v[d2][11]||""))&&v[d2][8]!=="Dibayar"&&!lunas[String(v[d2][2]).split("#")[0]]){lg.deleteRow(d2+1);belumBuang++;}
+    }
+    v=lg.getDataRange().getDisplayValues();
+    for(var i=1;i<v.length;i++)kunci[v[i][2]]=1;
+    for(var j=1;j<rows.length;j++){
+      var r=rows[j];
+      if(!r[1])continue;
+      var tr=iso(r[5]);
+      if(!tr||tr<KOMISEN_MULA)continue;
+      if(String(r[15])==="Lunas"){
+        var tk=r[19]&&bulanDari(r[19])?r[19]:r[5];
+        n+=komisenTulis(lg,kunci,r,nombor(r[10]),tk,"");
+      }
+    }
+    return jsonOut({ok:true,tambah:n,dibuang:dibuang,tamat:tamatBuang,belumBayar:belumBuang});
+  }finally{lock.releaseLock();}
+}
+function komisenSetPin(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var kod=kodSah(p.kod);
+  if(!kod)return jsonOut({ok:false,ralat:"Kod staf tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=lembar("PIN Staf",["Kod","Salt","PIN Hash"]), v=sh.getDataRange().getDisplayValues(), baris=0;
+    for(var i=1;i<v.length;i++)if(v[i][0]===kod)baris=i+1;
+    if(!baris)baris=sh.getLastRow()+1;
+    var pin=("000"+Math.floor(Math.random()*10000)).slice(-4), salt=Utilities.getUuid(), rg=sh.getRange(baris,1,1,3);
+    rg.setNumberFormat("@");rg.setValues([[kod,salt,hashPin(salt,pin)]]);
+    PropertiesService.getScriptProperties().deleteProperty("stf_"+kod);
+    return jsonOut({ok:true,pin:pin,kod:kod,nama:(KOD_STAF.indexOf(kod)>=0?"Staf ":"Terapis ")+kod});
+  }finally{lock.releaseLock();}
+}
+// Awam: staf semak komisen sendiri dengan kod staf + PIN peribadi.
+function komisenSaya(p){
+  var kod=kodSah(p.kod), pin=String(p.pin||"");
+  if(!kod||!/^\d{4}$/.test(pin))return jsonOut({ok:false,ralat:"Kod staf atau PIN salah."});
+  var gl=gagalPin("stf_"+kod), kini=new Date().getTime();
+  if(gl.o.hingga&&kini<gl.o.hingga)return jsonOut({ok:false,ralat:"Terlalu banyak percubaan. Cuba lagi dalam beberapa minit."});
+  var v=lembar("PIN Staf",["Kod","Salt","PIN Hash"]).getDataRange().getDisplayValues(), ok=false, ada=false;
+  for(var i=1;i<v.length;i++)if(v[i][0]===kod){ada=true;ok=hashPin(v[i][1],pin)===v[i][2];}
+  if(!ok){
+    var n=(gl.o.n||0)+1;
+    gl.pr.setProperty(gl.k,JSON.stringify(n>=5?{n:0,hingga:kini+600000}:{n:n,hingga:0}));
+    return jsonOut({ok:false,ralat:ada?"Kod staf atau PIN salah.":"PIN belum ditetapkan. Minta SYSADMIN menetapkannya."});
+  }
+  gl.pr.deleteProperty(gl.k);
+  var rows=komisenBaris().filter(function(x){return x.kod===kod;});
+  var bulan=/^\d{4}-\d{2}$/.test(String(p.bulan||""))?String(p.bulan):bulanKini();
+  var bl=rows.filter(function(x){return x.bulan===bulan;});
+  return jsonOut({ok:true,kod:kod,bulan:bulan,bulanList:bulanSenarai(rows),ringkas:ringkasKomisen(bl),jumlahSemua:ringkasKomisen(rows),
+    baris:bl.map(function(x){return {pel:String(x.pel).split(" ")[0],rawatan:x.rawatan,tempahan:x.tempahan,jumlah:x.jumlah,komisen:x.komisen,status:x.status};}).reverse()});
+}
+// Sasaran jualan bulanan (RM) untuk laporan jualan; hanya SYSADMIN boleh ubah.
+function getSasaran(){
+  var v=parseFloat(PropertiesService.getScriptProperties().getProperty("sasaran"));
+  return v>0?v:15000;
+}
+function sasaranSet(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var n=angka(p.nilai);
+  if(!(n>0)||n>10000000)return jsonOut({ok:false,ralat:"Sasaran tidak sah."});
+  PropertiesService.getScriptProperties().setProperty("sasaran",String(bulat(n)));
+  return jsonOut({ok:true,sasaran:bulat(n)});
+}
+// Papan kedudukan terapis: nama + jumlah komisen bulan itu, boleh dilihat oleh semua yang log masuk app staf.
+function papanTerapis(p){
+  var g=semakKunci(p.kunci,1);if(g)return jsonOut(g);
+  var rows=komisenBaris(), bulan=/^\d{4}-\d{2}$/.test(String(p.bulan||""))?String(p.bulan):bulanKini();
+  var papan=TERAPIS.map(function(n){
+    var rs=ringkasKomisen(rows.filter(function(x){return x.kod===n&&x.bulan===bulan;}));
+    return {nama:n,bil:rs.bil,komisen:rs.komisen};
+  });
+  papan.sort(function(a,b){return b.komisen-a.komisen||b.bil-a.bil;});
+  var tabung=0, tv=lembarTip().getDataRange().getDisplayValues();
+  for(var t=1;t<tv.length;t++)if(tv[t][9]!=="DIBATALKAN"&&bulanDari(tv[t][0])===bulan)tabung+=nombor(tv[t][6]);
+  return jsonOut({ok:true,bulan:bulan,bulanList:bulanSenarai(rows),papan:papan,pct:TERAPIS_PCT,tip:bulat(tabung)});
+}
+function ganjaranSemak(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var a=ahliDariKod(p.kod);
+  if(!a)return jsonOut({ok:false,ralat:"Kod member tidak sah."});
+  return jsonOut({ok:true,nama:a.nama,baki:bakiGanjaran(a.tel)});
+}
+// SYSADMIN menjana PIN baharu untuk ahli yang lupa PIN. Kod rujukan dan baki ganjaran kekal.
+function setSemulaPin(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NK).getDisplayValues()[0], ah=cariAhli(r[2]);
+    if(!ah)return jsonOut({ok:false,ralat:"Pelanggan ini belum mendaftar dalam app ganjaran."});
+    var pin=("000"+Math.floor(Math.random()*10000)).slice(-4), salt=Utilities.getUuid();
+    var rg=lembarAhli().getRange(ah.baris,4,1,2);rg.setNumberFormat("@");rg.setValues([[salt,hashPin(salt,pin)]]);
+    var pr=PropertiesService.getScriptProperties();
+    pr.deleteProperty("pin_"+ah.tel);pr.deleteProperty("daf_"+ah.tel);
+    return jsonOut({ok:true,pin:pin,kod:ah.kod,nama:ah.nama});
+  }finally{lock.releaseLock();}
+}
+// SYSADMIN menebus ganjaran pelanggan sebagai diskaun RM pada satu tempahan.
+function tebusGanjaran(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var am=bulat(angka(p.amaun));
+  if(!(am>0))return jsonOut({ok:false,ralat:"Amaun tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+    var sumber=String(p.kod||"").trim()?ahliDariKod(p.kod):cariAhli(r[2]);
+    if(!sumber)return jsonOut({ok:false,ralat:String(p.kod||"").trim()?"Kod member tidak sah.":"Pelanggan ini belum menjadi member. Masukkan kod member sumber ganjaran."});
+    var sendiri=sumber.tel===noTel(r[2]);
+    var baki=bakiGanjaran(sumber.tel);
+    if(am>baki+0.005)return jsonOut({ok:false,ralat:"Amaun melebihi baki ganjaran (RM"+baki.toFixed(2)+")."});
+    var jumlah=nombor(r[10]), dibayar=nombor(r[14]), lama=nombor(r[21]);
+    if(am>bulat(jumlah-dibayar)+0.005)return jsonOut({ok:false,ralat:"Amaun melebihi baki tempahan (RM"+bulat(jumlah-dibayar).toFixed(2)+")."});
+    var baru=bulat(jumlah-am), disk=bulat(lama+am);
+    var ck=sh.getRange(no,11);ck.setNumberFormat(baru%1?"0.00":"0");ck.setValue(baru);
+    if(String(sh.getRange(1,22).getDisplayValues()[0][0]||"")===""){
+      var h=sh.getRange(1,22,1,2);h.setNumberFormat("@");h.setValues([["Diskaun (RM)","Butiran Diskaun"]]);
+    }
+    var cv=sh.getRange(no,22);cv.setNumberFormat("0.00");cv.setValue(disk);
+    var cw=sh.getRange(no,23);cw.setNumberFormat("@");
+    cw.setValue((String(r[22]||"")?String(r[22])+"; ":"")+"Tebus ganjaran RM"+am.toFixed(2)+(sendiri?"":" (kod "+sumber.kod+")"));
+    if(dibayar>0){var cs=sh.getRange(no,16);cs.setNumberFormat("@");cs.setValue(statusBayar(dibayar,baru));}
+    var lg=lembarGj(), lr=lg.getLastRow()+1, rg=lg.getRange(lr,1,1,8);
+    rg.setNumberFormat("@");
+    rg.setValues([[Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),sumber.tel,sumber.nama,"Tebus","",[r[0],r[1],r[2],r[5],r[6]].join("|"),(sendiri?"Tebus untuk tempahan ":"Tebus untuk tempahan rakan ("+String(r[1]).split(" ")[0]+") ")+r[5]+" "+r[6],OLEH]]);
+    var c=lg.getRange(lr,5);c.setNumberFormat("0.00");c.setValue(am);
+    try{
+      cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]}).forEach(function(e){
+        e.setDescription(String(e.getDescription()).replace(/Jumlah: RM.*/,"Jumlah: RM"+baru+" (diskaun RM"+disk+")"));
+      });
+    }catch(x){}
+    return jsonOut({ok:true,jumlah:baru,diskaun:disk,baki:bulat(baki-am)});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Diskaun khas (SYSADMIN sahaja) ---------- */
+// K (Jumlah) sentiasa jumlah SELEPAS diskaun. V = diskaun (RM), W = butiran. Harga asal = K + V.
+function ubahDiskaun(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var jenis=String(p.jenis||""), nilai=angka(p.nilai), sebab=String(p.sebab||"").replace(/\s+/g," ").trim().slice(0,80);
+  if(["peratus","rm","buang"].indexOf(jenis)<0)return jsonOut({ok:false,ralat:"Jenis diskaun tidak sah."});
+  if(jenis!=="buang"){
+    if(!(nilai>0))return jsonOut({ok:false,ralat:"Nilai diskaun tidak sah."});
+    if(jenis==="peratus"&&nilai>100)return jsonOut({ok:false,ralat:"Peratus tidak boleh melebihi 100."});
+    if(sebab.length<3)return jsonOut({ok:false,ralat:"Sila nyatakan sebab diskaun."});
+  }
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+    if(/Tebus ganjaran/.test(String(r[22]||"")))return jsonOut({ok:false,ralat:"Tempahan ini mengandungi tebus ganjaran; diskaun tidak boleh diganti."});
+    var lama=nombor(r[21]), asal=bulat(nombor(r[10])+lama), dibayar=nombor(r[14]), disk, butir;
+    if(jenis==="buang"){
+      if(!(lama>0))return jsonOut({ok:false,ralat:"Tiada diskaun untuk dibuang."});
+      disk=0;butir="";
+    }else{
+      disk=jenis==="peratus"?bulat(asal*nilai/100):bulat(nilai);
+      if(disk>asal+0.005)return jsonOut({ok:false,ralat:"Diskaun melebihi harga asal (RM"+asal.toFixed(2)+")."});
+      butir=(jenis==="peratus"?nilai+"%":"RM"+nilai.toFixed(2))+" - "+sebab;
+    }
+    var baru=bulat(asal-disk);
+    if(baru+0.005<dibayar)return jsonOut({ok:false,ralat:"Jumlah selepas diskaun (RM"+baru.toFixed(2)+") kurang daripada bayaran sedia ada (RM"+dibayar.toFixed(2)+")."});
+    var ck=sh.getRange(no,11);ck.setNumberFormat(baru%1?"0.00":"0");ck.setValue(baru);
+    if(String(sh.getRange(1,22).getDisplayValues()[0][0]||"")===""){
+      var h=sh.getRange(1,22,1,2);h.setNumberFormat("@");h.setValues([["Diskaun (RM)","Butiran Diskaun"]]);
+    }
+    var cv=sh.getRange(no,22);cv.setNumberFormat("0.00");cv.setValue(disk>0?disk:"");
+    var cw=sh.getRange(no,23);cw.setNumberFormat("@");cw.setValue(butir);
+    if(dibayar>0){var cs=sh.getRange(no,16);cs.setNumberFormat("@");cs.setValue(statusBayar(dibayar,baru));}
+    var lg=ss.getSheetByName("Diskaun");
+    if(!lg){
+      lg=ss.insertSheet("Diskaun",ss.getNumSheets());
+      var lh=lg.getRange(1,1,1,10);lh.setNumberFormat("@");
+      lh.setValues([["Tarikh","Nama","Telefon","Tarikh Rawatan","Rawatan","Harga Asal (RM)","Diskaun (RM)","Jumlah Baharu (RM)","Butiran","Oleh"]]);
+    }
+    var lr=lg.getLastRow()+1, lrg=lg.getRange(lr,1,1,10);
+    lrg.setNumberFormat("@");
+    lrg.setValues([[Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"),r[1],r[2],r[5]+" "+r[6],r[3],"","","",(jenis==="buang"?"Diskaun dibuang":butir),OLEH]]);
+    [[6,asal],[7,disk],[8,baru]].forEach(function(q){var c=lg.getRange(lr,q[0]);c.setNumberFormat("0.00");c.setValue(q[1]);});
+    try{
+      cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]}).forEach(function(e){
+        e.setDescription(String(e.getDescription()).replace(/Jumlah: RM.*/,"Jumlah: RM"+baru+(disk>0?" (diskaun RM"+disk+")":"")));
+      });
+    }catch(x){}
+    return jsonOut({ok:true,asal:asal,diskaun:disk,jumlah:baru});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Rujukan sumber (SYSADMIN sahaja) ---------- */
+function ubahRujukan(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var rj=String(p.rujukan||"").trim(), kod=String(p.kodstaf||"").trim().toUpperCase();
+  if(/^Lain-lain:/.test(rj)){
+    var tl=rj.slice(10).trim();
+    if(!tl)return jsonOut({ok:false,ralat:"Sila nyatakan sumber lain."});
+    rj="Lain-lain: "+tl.slice(0,80);kod="";
+  }else{
+    if(RUJUKAN.indexOf(rj)<0)return jsonOut({ok:false,ralat:"Rujukan tidak sah."});
+    if(rj==="Staff"){
+      if(!/^[A-Z0-9]{2,10}$/.test(kod))return jsonOut({ok:false,ralat:"Pilih kod staf."});
+    }else kod="";
+  }
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NK).getDisplayValues()[0];
+    var c=sh.getRange(no,13,1,2);c.setNumberFormat("@");c.setValues([[rj,kod]]);
+    try{
+      cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]}).forEach(function(e){
+        e.setDescription(String(e.getDescription()).replace(/Rujukan: .*/,"Rujukan: "+rj+(kod?" ("+kod+")":"")));
+      });
+    }catch(x){}
+    return jsonOut({ok:true});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Tukar tarikh / masa ---------- */
+function tukarTarikh(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var tk=String(p.tarikhbaru||""), ms=String(p.masabaru||"");
+  var tm=ms.match(/^(\d{2}):(\d{2})$/), td=tk.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!tm||!td||+tm[1]>23||+tm[2]>59||+td[2]<1||+td[2]>12||+td[3]<1||+td[3]>31)
+    return jsonOut({ok:false,ralat:"Tarikh atau masa tidak sah."});
+  if(tk<Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd")&&ARAS<3)
+    return jsonOut({ok:false,ralat:"Tarikh baharu telah lepas."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0], tg=!!ce(r,24);
+    if(lepas(r)&&ARAS<3&&!tg)return tolak();
+    if(iso(r[5])===tk&&to24(r[6])===ms&&!tg)return jsonOut({ok:false,ralat:"Tarikh dan masa sama seperti sekarang."});
+    var tempoh=nombor(r[11])||60;
+    if(String(p.paksa)!=="1"){
+      var k=konflik(sh,no,tk,ms,tempoh,r[8],r[7]);
+      if(k)return jsonOut({ok:false,konflik:true,ralat:k});
+    }
+    var ev=tg?[]:cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]});
+    var c=sh.getRange(no,6,1,2);c.setNumberFormat("@");
+    c.setValues([[hariTarikh(tk),to12(ms)]]);
+    if(tg)sh.getRange(no,25).setValue("");
+    try{gantiKunci(kunciTempahan(r),[r[0],r[1],r[2],hariTarikh(tk),to12(ms)].join("|"),hariTarikh(tk));}catch(x){}
+    susun(sh);
+    try{
+      var mula=Utilities.parseDate(tk+" "+ms,ZON,"yyyy-MM-dd HH:mm");
+      ev.forEach(function(e){e.setTime(mula,new Date(mula.getTime()+tempoh*60000));});
+      if(tg){var r2=r.slice();r2[5]=hariTarikh(tk);r2[6]=to12(ms);ciptaAcara(r2);}
+    }catch(x){}
+    return jsonOut({ok:true,tangguh:tg});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Tangguh tempahan (tarikh baharu belum ditetapkan) ---------- */
+// Tempahan kekal dalam senarai (bayaran, komisen & ganjaran tidak berubah) tetapi tidak memegang slot dan acara kalendar dipadam.
+// Bila tarikh baharu ditetapkan melalui Tukar tarikh, tanda tangguh dikosongkan dan acara kalendar dicipta semula.
+function tangguhTempahan(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NMAX).getDisplayValues()[0];
+    if(ce(r,24))return jsonOut({ok:false,ralat:"Tempahan ini sudah ditangguh."});
+    if(lepas(r)&&ARAS<3)return tolak();
+    var h=sh.getRange(1,25);if(String(h.getDisplayValues()[0][0]||"")===""){h.setNumberFormat("@");h.setValue("Ditangguh");}
+    var kini=Utilities.formatDate(new Date(),ZON,"dd/MM/yy hh:mm a"), sebab=tx(p.sebab,120);
+    var c=sh.getRange(no,25);c.setNumberFormat("@");
+    c.setValue(kini+" oleh "+OLEH+" (asal "+r[5]+" "+r[6]+")"+(sebab?" · "+sebab:""));
+    padamAcara(r);
+    return jsonOut({ok:true});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Tukar / naik taraf pakej ---------- */
+function naikTaraf(p){
+  var g=semakKunci(p.kunci,2);if(g)return jsonOut(g);
+  var rw=PAKEJ.filter(function(x){return x===p.rawatan;})[0];
+  if(!rw)return jsonOut({ok:false,ralat:"Pakej tidak sah."});
+  var tm=String(p.tambah||"").split(",").map(function(x){return x.trim();}).filter(Boolean);
+  for(var i=0;i<tm.length;i++){if(TAMBAH.indexOf(tm[i])<0)return jsonOut({ok:false,ralat:"Tambahan tidak sah."});}
+  var jumlah=bulat(angka(p.jumlah)), tempoh=Math.round(angka(p.tempoh));
+  if(!(jumlah>=0&&jumlah<=100000)||!(tempoh>=15&&tempoh<=600))return jsonOut({ok:false,ralat:"Jumlah atau tempoh tidak sah."});
+  var lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    var sh=utama(), no=cariBaris(sh,p);
+    if(no<0)return jsonOut({ok:false,ralat:"Tempahan telah berubah. Tekan Muat semula."});
+    var r=sh.getRange(no,1,1,NK).getDisplayValues()[0];
+    if(lepas(r)&&ARAS<3)return tolak();
+    var ter=String(r[8]||"").trim();
+    if(String(p.paksa)!=="1"){
+      var k=konflik(sh,no,iso(r[5]),to24(r[6]),tempoh,ter,r[7]);
+      if(k)return jsonOut({ok:false,konflik:true,ralat:k});
+    }
+    var ev=cariAcara({nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]});
+    var teks=tm.join(", ");
+    var c=sh.getRange(no,4,1,2);c.setNumberFormat("@");c.setValues([[rw,teks]]);
+    var ck=sh.getRange(no,11);ck.setNumberFormat("0");ck.setValue(jumlah);
+    var cl=sh.getRange(no,12);cl.setNumberFormat("0");cl.setValue(tempoh);
+    var dibayar=nombor(r[14]);
+    if(dibayar>0){var cs=sh.getRange(no,16);cs.setNumberFormat("@");cs.setValue(statusBayar(dibayar,jumlah));}
+    try{
+      var mula=Utilities.parseDate(iso(r[5])+" "+to24(r[6]),ZON,"yyyy-MM-dd HH:mm");
+      ev.forEach(function(e){
+        e.setTitle(r[1]+" - "+rw+(ter?" ("+ter+")":""));
+        e.setTime(mula,new Date(mula.getTime()+tempoh*60000));
+        e.setDescription(String(e.getDescription()).replace(/Tambahan: .*/,"Tambahan: "+(teks||"-")).replace(/Jumlah: RM.*/,"Jumlah: RM"+jumlah));
+      });
+    }catch(x){}
+    return jsonOut({ok:true});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- Segerak kalendar (SYSADMIN): cipta acara yang tertinggal ---------- */
+function segerakKalendar(p){
+  var g=semakKunci(p.kunci,3);if(g)return jsonOut(g);
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try{
+    var sh=utama(), d=sh.getDataRange().getDisplayValues();
+    var dari=Utilities.formatDate(new Date(Date.now()-30*86400000),ZON,"yyyy-MM-dd");
+    var baru=0,sedia=0,gagal=0,ralat="";
+    for(var i=1;i<d.length;i++){
+      var r=d[i];
+      if(!r[1]||!/^\d{4}-\d{2}-\d{2}$/.test(iso(r[5]))||iso(r[5])<dari||ce(r,24))continue;
+      try{
+        var rr={nama:r[1],rawatan:r[3],tarikh:r[5],masa:r[6]};
+        if(cariAcara(rr).length){sedia++;continue;}
+        var mula=Utilities.parseDate(iso(r[5])+" "+to24(r[6]),ZON,"yyyy-MM-dd HH:mm");
+        var tamat=new Date(mula.getTime()+(nombor(r[11])||60)*60000);
+        var ter=String(r[8]||"");
+        kalendar().createEvent(r[1]+" - "+r[3]+(ter?" ("+ter+")":""),mula,tamat,
+          {description:"Telefon: "+r[2]+"\nTambahan: "+(r[4]||"-")+"\nOrang: "+(r[7]||1)+"\nTerapis: "+(ter||"Belum ditetapkan")+"\nRujukan: "+(r[12]||"-")+(r[13]?" ("+r[13]+")":"")+"\nCatatan: "+(r[9]||"-")+"\nJumlah: RM"+nombor(r[10])});
+        baru++;
+      }catch(x){gagal++;ralat=String(x&&x.message||x);}
+    }
+    return jsonOut({ok:true,baru:baru,sedia:sedia,gagal:gagal,ralat:ralat});
+  }finally{lock.releaseLock();}
+}
+
+/* ---------- GET ---------- */
+function doGet(e){
+  var p=(e&&e.parameter)||{};
+  if(p.aksi==="senarai")return senarai(p);
+  if(p.aksi==="tetap")return tetapTerapis(p);
+  if(p.aksi==="batal")return batalTempahan(p);
+  if(p.aksi==="bayar")return bayar(p);
+  if(p.aksi==="bayarkumpul")return bayarKumpul(p);
+  if(p.aksi==="bayaran_senarai")return senaraiBayaran(p);
+  if(p.aksi==="batalbayar")return batalBayar(p);
+  if(p.aksi==="ulang_jana")return ulangJana(p);
+  if(p.aksi==="tambah")return tambahTempahan(p);
+  if(p.aksi==="tukar")return tukarTarikh(p);
+  if(p.aksi==="tangguh")return tangguhTempahan(p);
+  if(p.aksi==="naik")return naikTaraf(p);
+  if(p.aksi==="rujukan")return ubahRujukan(p);
+  if(p.aksi==="diskaun")return ubahDiskaun(p);
+  if(p.aksi==="tebus")return tebusGanjaran(p);
+  if(p.aksi==="setpin")return setSemulaPin(p);
+  if(p.aksi==="ganjaran_semak")return ganjaranSemak(p);
+  if(p.aksi==="komisen_laporan")return komisenLaporan(p);
+  if(p.aksi==="komisen_bayar")return komisenBayar(p);
+  if(p.aksi==="komisen_jana")return komisenJana(p);
+  if(p.aksi==="komisen_setpin")return komisenSetPin(p);
+  if(p.aksi==="komisen_saya")return komisenSaya(p);
+  if(p.aksi==="papan_terapis")return papanTerapis(p);
+  if(p.aksi==="sasaran_set")return sasaranSet(p);
+  if(p.aksi==="segerak_kalendar")return segerakKalendar(p);
+  if(p.aksi==="ahli_daftar")return ahliDaftar(p);
+  if(p.aksi==="ahli_masuk")return ahliMasuk(p);
+  if(p.aksi==="ahli_tukarpin")return ahliTukarPin(p);
+  var rows=utama().getDataRange().getDisplayValues(), out=[], kini=Utilities.formatDate(new Date(),ZON,"yyyy-MM-dd");
+  for(var i=1;i<rows.length;i++){
+    var t=iso(rows[i][5]);
+    if(t&&t>=kini&&rows[i][6]&&!ce(rows[i],24))out.push({t:t,m:to24(rows[i][6]),d:rows[i][11],p:String(rows[i][8]||"").trim(),o:Math.max(1,parseInt(nombor(rows[i][7]),10)||1)});
+  }
+  return jsonOut(out);
+}

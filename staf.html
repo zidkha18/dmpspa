@@ -475,6 +475,7 @@ function laporanKomisen(bulan,julat){
     mod.onchange=function(){if(mod.value==="b"&&JL){b.parentNode.remove();laporanKomisen(j.bulan);return}ikutMod()};
     var tempoh=JL?("tarikh rawatan "+tkl(JL.dari)+" – "+tkl(JL.hingga)):("bulan "+bulanLabel(j.bulan));
     b.appendChild(el("div","meta","Jumlah "+tempoh+": "+rm(j.jumlah.komisen)+" ("+j.jumlah.bil+" tempahan) · belum dibayar "+rm(j.jumlah.belum)));
+    b.appendChild(el("div","meta","Komisen hanya dikira bila tempahan sudah dibayar penuh dan pelanggan sudah datang."+(j.akanDatang&&j.akanDatang.bil?" Tempahan yang sudah dibayar tetapi pelanggan belum datang: "+j.akanDatang.bil+" (komisen "+rm(j.akanDatang.komisen)+"), akan dikira pada tarikh rawatan.":"")));
     var msg=el("div","cmsg","");
     j.staf.concat(j.terapis||[]).forEach(function(st){
       var r=el("div","");r.style.cssText="border-top:1px solid var(--line,#ddd);padding:10px 0";
@@ -503,9 +504,9 @@ function laporanKomisen(bulan,julat){
           tunjukPin({nama:"Staf "+k.kod,pin:k.pin,nota:"PIN komisen peribadi staf "+k.kod+". Beritahu staf itu sahaja."})}).catch(function(e){pn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};bt.appendChild(pn);
       b.appendChild(r);
     });
-    var jn=el("button","sm","Masukkan komisen sejak 1/12/26");jn.type="button";jn.style.marginTop="10px";
-    jn.onclick=function(){if(!confirm("Masukkan semua komisen tempahan berkod staf bermula 1/12/26 hingga hari ini? Tempahan yang bayarannya belum direkod dalam app turut dimasukkan (ditanda amaran). Selamat diulang."))return;jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
-      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+(k.tamat?"; komisen staf yang sudah berhenti dibuang: "+k.tamat:"")+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
+    var jn=el("button","sm","Kemas kini komisen sejak 1/12/26");jn.type="button";jn.style.marginTop="10px";
+    jn.onclick=function(){if(!confirm("Kemas kini komisen sejak 1/12/26?\n\nHanya tempahan yang sudah dibayar penuh (Lunas) dikira. Komisen lama bagi tempahan yang bayarannya belum direkod akan dibuang. Selamat diulang."))return;jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
+      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+(k.belumBayar?"; komisen tempahan yang belum dibayar dibuang: "+k.belumBayar:"")+(k.tamat?"; komisen staf yang sudah berhenti dibuang: "+k.tamat:"")+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
 }
@@ -1196,7 +1197,7 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 52 · 30 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 53 · 30 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){
