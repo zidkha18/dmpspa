@@ -1069,12 +1069,20 @@ function render(){
   var sj=$("sejarah");sj.textContent="";
   if(!SEMUA){sj.appendChild(el("span","","Memaparkan tempahan sejak "+fmtDay(dariTarikh())+". "));var lb=el("button","sm","Muat sejarah lama");lb.type="button";lb.onclick=function(){SEMUA=true;load()};sj.appendChild(lb)}
   else sj.textContent="Memaparkan semua sejarah tempahan.";
-  var orang=0,none=0,jum=0,byr=0;
-  list.forEach(function(x){orang+=parseInt(x.r.orang,10)||1;if(!x.ter)none++;jum+=x.rm;byr+=x.paid});
+  // Jualan hanya dikira bagi tempahan yang sudah datang (sudah bermula); yang belum datang & ditangguh diasingkan
+  var orang=0,none=0,jum=0,byr=0,fn=0,fj=0,fb=0;
+  list.forEach(function(x){
+    orang+=parseInt(x.r.orang,10)||1;if(!x.ter)none++;
+    var datang=!x.tg&&(x.d<t||(x.d===t&&x.st<=nm));
+    if(datang){jum+=x.rm;byr+=x.paid}else{fn++;fj+=x.rm;fb+=x.paid}
+  });
   var sum=$("sum");sum.textContent="";
-  [["Tempahan",list.length,""],["Orang",orang,""],["Tiada terapis",none,none?"warn":""],["Jumlah · dibayar "+rm(byr),rm(jum),""]].forEach(function(s){
+  [["Tempahan",list.length,""],["Orang",orang,""],["Tiada terapis",none,none?"warn":""],["Jualan (sudah datang) · dibayar "+rm(byr),rm(jum),""]].forEach(function(s){
     var d=el("div",s[2]);d.appendChild(el("b","",String(s[1])));d.appendChild(el("span","",s[0]));sum.appendChild(d);
   });
+  var sn=$("sumnota");if(!sn){sn=el("div","stat");sn.id="sumnota";sum.parentNode.insertBefore(sn,sum.nextSibling)}
+  sn.textContent=fn?("Belum datang / ditangguh: "+fn+" tempahan · "+rm(fj)+(fb>0?" (deposit/bayaran awal "+rm(fb)+")":"")+". Tidak dikira dalam jualan."):"";
+  sn.hidden=!fn;
   var box=$("list");box.textContent="";
   if(!list.length){box.appendChild(el("div","empty","Tiada tempahan untuk paparan ini."));return}
   var gk=function(x){return x.tg?"~tg":x.d};
@@ -1188,7 +1196,7 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 51 · 30 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 52 · 30 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){
