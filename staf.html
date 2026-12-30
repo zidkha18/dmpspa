@@ -506,7 +506,14 @@ function laporanKomisen(bulan,julat){
     });
     var jn=el("button","sm","Kemas kini komisen sejak 1/12/26");jn.type="button";jn.style.marginTop="10px";
     jn.onclick=function(){if(!confirm("Kemas kini komisen sejak 1/12/26?\n\nHanya tempahan yang sudah dibayar penuh (Lunas) dikira. Komisen lama bagi tempahan yang bayarannya belum direkod akan dibuang. Selamat diulang."))return;jn.disabled=true;msg.className="cmsg";msg.textContent="Mengira...";api("aksi=komisen_jana&kunci="+enc(KEY)).then(function(k){
-      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){$("stat").textContent="Komisen ditambah: "+k.tambah+(k.belumBayar?"; komisen tempahan yang belum dibayar dibuang: "+k.belumBayar:"")+(k.tamat?"; komisen staf yang sudah berhenti dibuang: "+k.tamat:"")+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
+      if(!k||!k.ok)throw new Error((k&&k.ralat)||"Gagal.");b.parentNode.remove();laporanKomisen(j.bulan,JL);setTimeout(function(){var t=["Komisen ditambah: "+k.tambah];
+      if(k.berganda)t.push("rekod berganda dibuang: "+k.berganda);
+      if(k.yatim)t.push("komisen bagi tempahan yang tiada / dibatalkan / belum dibayar dibuang: "+k.yatim);
+      if(k.belumBayar)t.push("komisen tempahan yang belum dibayar dibuang: "+k.belumBayar);
+      if(k.tamat)t.push("komisen staf yang sudah berhenti dibuang: "+k.tamat);
+      if(k.dikemas)t.push("jumlah dikemas kini ikut harga tempahan terkini: "+k.dikemas);
+      if(k.semak)t.push("PERHATIAN: "+k.semak+" rekod sudah Dibayar tetapi tidak sepadan dengan tempahan (berganda / tempahan tiada) — semak sheet Komisen");
+      $("stat").textContent=t.join("; ")+". "+$("stat").textContent},100)}).catch(function(e){jn.disabled=false;msg.className="cmsg bad";msg.textContent=e.message||"Gagal."})};
     b.appendChild(jn);b.appendChild(msg);
   }).catch(function(e){b.textContent="";b.appendChild(el("div","cmsg bad",e.message||"Gagal menyambung."));var x=el("button","sm","Tutup");x.type="button";x.onclick=function(){b.parentNode.remove()};b.appendChild(x)});
 }
@@ -1197,7 +1204,7 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 53 · 30 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 54 · 30 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){
