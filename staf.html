@@ -150,6 +150,7 @@ button{font:inherit;cursor:pointer}
     <button type="button" class="chip" data-v="tomorrow">Esok</button>
     <button type="button" class="chip" data-v="upcoming">Akan datang</button>
     <button type="button" class="chip" data-v="unpaid">Belum lunas</button>
+    <button type="button" class="chip" data-v="tangguh" id="chiptg">Ditangguh</button>
     <button type="button" class="chip" data-v="all">Semua</button>
   </div>
   <div class="row">
@@ -251,7 +252,7 @@ function norm(r){
   var st=mins(r.masa),du=parseInt(r.tempoh,10)||60;
   var jm=rmNum(r.jumlah),pd=rmNum(r.dibayar);
   return {r:r,d:iso(r.tarikh),st:st,en:st+du,du:du,rm:jm,paid:pd,disc:rmNum(r.diskaun),gj:rmNum(r.gj),ahli:!!r.ahli,
-          ter:String(r.terapis||"").trim()};
+          ter:String(r.terapis||"").trim(),tg:String(r.tangguh||"")};
 }
 function sortFn(a,b){
   if(a.d!==b.d)return a.d<b.d?-1:1;
@@ -262,6 +263,8 @@ function sortFn(a,b){
 function filtered(){
   var t=todayIso(),q=$("q").value.trim().toLowerCase(),qd=q.replace(/\D/g,""),tf=$("tf").value,pd=$("dt").value;
   return DATA.filter(function(x){
+    if(VIEW==="tangguh")return !!x.tg&&cari(x);
+    if(x.tg&&VIEW!=="all")return false; // tempahan ditangguh hanya dalam paparan Ditangguh & Semua
     if(VIEW==="today"&&x.d!==t)return false;
     if(VIEW==="tomorrow"&&x.d!==addDays(t,1))return false;
     if(VIEW==="upcoming"&&!(x.d>=t))return false;
@@ -269,12 +272,17 @@ function filtered(){
     if(VIEW==="unpaid"&&!(x.d<=t&&r2(x.rm-x.paid)>0.004))return false;
     if(tf==="__none"&&x.ter)return false;
     if(tf&&tf!=="__none"&&x.ter.toLowerCase()!==tf.toLowerCase())return false;
+    return cari(x);
+  });
+  function cari(x){
+    if(tf==="__none"&&x.ter)return false;
+    if(tf&&tf!=="__none"&&x.ter.toLowerCase()!==tf.toLowerCase())return false;
     if(q){
       var hit=String(x.r.nama).toLowerCase().indexOf(q)>-1||(qd.length>=3&&String(x.r.tel).replace(/\D/g,"").indexOf(qd)>-1);
       if(!hit)return false;
     }
     return true;
-  });
+  }
 }
 
 function buildTher(){
@@ -292,10 +300,10 @@ function buildTher(){
 
 function sibuk(x){
   var o={};
-  DATA.forEach(function(y){if(y!==x&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
+  DATA.forEach(function(y){if(y!==x&&!y.tg&&y.d===x.d&&y.ter&&y.st<x.en&&x.st<y.en)o[y.ter.toLowerCase()]=1});
   return o;
 }
-var OKMSG={batal_laras:"",setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",batalbayar:"Bayaran dibatalkan. ",tukar:"Tarikh ditukar. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
+var OKMSG={batal_laras:"",setpin:"PIN dijana. ",tebus:"Ganjaran ditebus. ",diskaun:"Diskaun dikemas kini. ",tetap:"Terapis disimpan. ",batal:"Tempahan dibatalkan. ",bayar:"Bayaran direkod. ",bayarkumpul:"Bayaran direkod. ",batalbayar:"Bayaran dibatalkan. ",tukar:"Tarikh ditukar. ",tangguh:"Tempahan ditangguh. ",naik:"Pakej dikemas kini. ",rujukan:"Rujukan disimpan. "};
 function buat(c,a,x,extra,txt,cb){
   var ms=c.querySelector(".cmsg"),bs=c.querySelectorAll("button,select,input"),r=x.r;
   [].forEach.call(bs,function(b){b.disabled=true});
@@ -508,7 +516,7 @@ function laporanJualan(tarikh){
   var ym=hari.slice(0,7), mula=ym+"-01", dd=hari.slice(8,10)+"/"+hari.slice(5,7)+"/"+hari.slice(2,4);
   var harian=0,sampai=0,bayar=0,bil=0,bilHari=0,pel={},pelHari={},tamu=0,tamuHari=0;
   DATA.forEach(function(x){
-    if(!x.d||x.d<mula||x.d>hari)return;
+    if(!x.d||x.tg||x.d<mula||x.d>hari)return;
     var kp=String(x.r.tel||"").replace(/\D/g,"")||String(x.r.nama||"").toLowerCase();
     sampai+=x.rm;bayar+=Math.min(x.paid,x.rm);bil++;pel[kp]=1;tamu+=parseInt(x.r.orang,10)||1;
     if(x.d===hari){harian+=x.rm;bilHari++;pelHari[kp]=1;tamuHari+=parseInt(x.r.orang,10)||1}
@@ -647,7 +655,7 @@ $("rtutup").onclick=function(){$("rv").hidden=true};
 $("rcetak").onclick=function(){window.print()};
 
 function card(x,today,nm){
-  var r=x.r,past=x.d<today||(x.d===today&&x.en<=nm);
+  var r=x.r,past=!x.tg&&(x.d<today||(x.d===today&&x.en<=nm));
   var c=el("article","card"+(past?" past":""));
   var top=el("div","ctop");
   var tm=el("div","tm");tm.appendChild(el("b","",fmt12(x.st)));tm.appendChild(el("span","","hingga "+fmt12(x.en)));
@@ -656,6 +664,7 @@ function card(x,today,nm){
 
   c.appendChild(el("div","svc",r.rawatan+(r.tambah?" + "+r.tambah:"")));
   c.appendChild(el("div","meta",x.du+" min · "+(r.orang||1)+" orang"+(past?" · Selesai":"")));
+  if(x.tg){var tgb=el("div","note","⏸ DITANGGUH: tarikh baharu belum ditetapkan. Tarikh asal "+fmtDay(x.d)+", "+fmt12(x.st)+". Ditangguh "+x.tg.replace(/ \(asal [^)]*\)/,""));tgb.style.cssText="background:#fff3cd;color:#7a5b00;border-color:#f0d58a";c.appendChild(tgb)}
   var bg=el("div","badges");
   bg.appendChild(el("span","badge "+(x.ter?"ok":"none"),x.ter?("Terapis: "+x.ter):"Terapis belum ditetapkan"));
   var baki=Math.max(0,r2(x.rm-x.paid));
@@ -671,13 +680,14 @@ function card(x,today,nm){
     var a1=el("a","","Telefon");a1.href="tel:+"+tel;
     var a2=el("a","wa","WhatsApp");
     var bk0=Math.max(0,r2(x.rm-x.paid));
-    a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini "+CFG.spa.nama+".\n\nPeringatan tempahan anda:\n"+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\n"+fmtDay(x.d)+", "+fmt12(x.st)+" ("+x.du+" min)\n"+(r.orang&&+r.orang>1?r.orang+" orang\n":"")+"Alamat: "+CFG.spa.alamat+(bk0>0?"\n\nBaki bayaran: "+rm(bk0):"")+"\n\nTerima kasih. Jumpa nanti!");
+    if(x.tg)a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini "+CFG.spa.nama+".\n\nTempahan anda ("+r.rawatan+(r.tambah?" + "+r.tambah:"")+") telah ditangguhkan. Bila tarikh dan masa baharu yang sesuai untuk anda? Sila balas mesej ini dan kami akan tetapkan slot untuk anda. Terima kasih.");
+    else a2.href="https://wa.me/"+tel+"?text="+encodeURIComponent("Salam "+(r.nama||"")+", ini "+CFG.spa.nama+".\n\nPeringatan tempahan anda:\n"+r.rawatan+(r.tambah?" + "+r.tambah:"")+"\n"+fmtDay(x.d)+", "+fmt12(x.st)+" ("+x.du+" min)\n"+(r.orang&&+r.orang>1?r.orang+" orang\n":"")+"Alamat: "+CFG.spa.alamat+(bk0>0?"\n\nBaki bayaran: "+rm(bk0):"")+"\n\nTerima kasih. Jumpa nanti!");
     a2.target="_blank";a2.rel="noopener";
     acts.appendChild(a1);acts.appendChild(a2);c.appendChild(acts);
   }
 
   // Kebenaran ikut peranan: STAFF lihat sahaja; ADMIN ubah hari ini & akan datang; SYSADMIN semua
-  var boleh=LV>=3||(LV===2&&x.d>=today);
+  var boleh=LV>=3||(LV===2&&(x.d>=today||!!x.tg));
   if(!boleh){
     if(LV===2)c.appendChild(el("div","meta","Tempahan lepas: hanya SYSADMIN boleh mengubah."));
     return c;
@@ -783,10 +793,20 @@ function card(x,today,nm){
     tools.appendChild(rb);
   }
 
-  tool("Tukar tarikh","tukar",function(){
-    pn.appendChild(el("div","ph","Tukar tarikh / masa"));
-    pn.appendChild(el("div","meta","Sekarang: "+fmtDay(x.d)+", "+fmt12(x.st)));
-    var dt=el("input");dt.type="date";if(LV<3)dt.min=todayIso();dt.value=(LV>=3||x.d>=todayIso())?x.d:todayIso();dt.className="tdt";
+  if(!x.tg)tool("Tangguh","tangguh",function(){
+    pn.appendChild(el("div","ph","Tangguh tempahan (tarikh baharu belum ditetapkan)"));
+    pn.appendChild(el("div","meta","Slot "+fmtDay(x.d)+", "+fmt12(x.st)+" akan dikosongkan dan acara kalendar dipadam. Bayaran, deposit dan maklumat tempahan kekal. Tempahan akan berada dalam senarai Ditangguh sehingga tarikh baharu ditetapkan."));
+    var sb=el("input");sb.maxLength=120;sb.placeholder="Contoh: pelanggan demam, akan maklum tarikh baharu";
+    field(pn,"Sebab (pilihan)",sb);
+    btns("Tangguhkan",function(){
+      if(!confirm("Tangguhkan tempahan "+r.nama+" ("+fmtDay(x.d)+", "+fmt12(x.st)+")?"))return;
+      buat(c,"tangguh",x,"&sebab="+enc(sb.value.trim()),"Menangguhkan...");
+    });
+  });
+  tool(x.tg?"Tetapkan tarikh baharu":"Tukar tarikh","tukar",function(){
+    pn.appendChild(el("div","ph",x.tg?"Tetapkan tarikh baharu":"Tukar tarikh / masa"));
+    pn.appendChild(el("div","meta",x.tg?"Tarikh asal: "+fmtDay(x.d)+", "+fmt12(x.st)+" (ditangguh)":"Sekarang: "+fmtDay(x.d)+", "+fmt12(x.st)));
+    var dt=el("input");dt.type="date";if(LV<3)dt.min=todayIso();dt.value=x.tg?todayIso():((LV>=3||x.d>=todayIso())?x.d:todayIso());dt.className="tdt";
     var tm=el("select","ttm");
     for(var h=CFG.buka;h<CFG.tutup;h++){var o=el("option","",fmt12(h*60)+(h*60+x.du>CFG.tutup*60?" (tamat lewat)":""));o.value=pad(h)+":00";tm.appendChild(o)}
     var hs=pad(Math.floor(x.st/60))+":00";tm.value=hs;if(tm.value!==hs)tm.selectedIndex=0;
@@ -1018,6 +1038,8 @@ function card(x,today,nm){
 
 function render(){
   var list=filtered(),t=todayIso(),nm=nowMin();
+  var ntg=DATA.filter(function(x){return x.tg}).length;$("chiptg").textContent="Ditangguh"+(ntg?" ("+ntg+")":"");
+  list=list.filter(function(x){return !x.tg}).concat(list.filter(function(x){return x.tg})); // yang ditangguh di bawah sekali
   var sj=$("sejarah");sj.textContent="";
   if(!SEMUA){sj.appendChild(el("span","","Memaparkan tempahan sejak "+fmtDay(dariTarikh())+". "));var lb=el("button","sm","Muat sejarah lama");lb.type="button";lb.onclick=function(){SEMUA=true;load()};sj.appendChild(lb)}
   else sj.textContent="Memaparkan semua sejarah tempahan.";
@@ -1029,12 +1051,13 @@ function render(){
   });
   var box=$("list");box.textContent="";
   if(!list.length){box.appendChild(el("div","empty","Tiada tempahan untuk paparan ini."));return}
-  var cnt={};list.forEach(function(x){cnt[x.d]=(cnt[x.d]||0)+1});
+  var gk=function(x){return x.tg?"~tg":x.d};
+  var cnt={};list.forEach(function(x){cnt[gk(x)]=(cnt[gk(x)]||0)+1});
   var cur=null;
   list.forEach(function(x){
-    if(x.d!==cur){
-      cur=x.d;
-      var h=el("div","dh");h.appendChild(el("span","",fmtDay(x.d)+(x.d===t?" (hari ini)":"")));h.appendChild(el("span","",cnt[x.d]+" tempahan"));
+    if(gk(x)!==cur){
+      cur=gk(x);
+      var h=el("div","dh");h.appendChild(el("span","",x.tg?"⏸ Ditangguh · tarikh baharu belum ditetapkan":fmtDay(x.d)+(x.d===t?" (hari ini)":"")));h.appendChild(el("span","",cnt[cur]+" tempahan"));
       box.appendChild(h);
     }
     box.appendChild(card(x,t,nm));
@@ -1139,7 +1162,7 @@ if(saved){KEY=saved;$("masuk").disabled=true;load()}
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 49 · 29 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 50 · 30 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){

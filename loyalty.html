@@ -168,6 +168,7 @@ function papar(j){
   j.sejarah.forEach(function(x){
     var d=num(x.diskaun),k=x.tambah?" + "+x.tambah:"";
     var dpn=x.iso&&x.iso>=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kuala_Lumpur"})&&x.status!=="Lunas";
+    if(x.tangguh){baris(s,x.rawatan+k,"Ditangguh · tarikh baharu belum ditetapkan",rm(num(x.jumlah)),"","Ditangguh"+(x.status==="Deposit"?" · deposit dibayar":x.status==="Lunas"?" · sudah dibayar":""),"");return}
     baris(s,x.rawatan+k,x.tarikh+" · "+x.masa+(d>0?" · diskaun "+rm(d):""),rm(num(x.jumlah)),"",dpn?"Akan datang"+(x.status==="Deposit"?" · deposit dibayar":""):x.status,x.status==="Lunas"?"ok":"");
   });
 }
@@ -193,7 +194,7 @@ function papar(j){
   }catch(x){}
 })();
 </script>
-<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 49 · 29 Dis 2026</div>
+<div id="ver" style="text-align:center;font-size:.72rem;opacity:.55;padding:14px 0 22px">Versi 50 · 30 Dis 2026</div>
 <script>
 /* Kemas kini automatik: semak versi terbaru di GitHub bila app dibuka / dibuka semula dari latar belakang. */
 (function(){
